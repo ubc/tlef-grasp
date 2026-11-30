@@ -20,7 +20,7 @@ const { toStudentQuestions } = require('../services/student-question-view');
 const { promptOf } = require('../utils/question-prompt');
 const { resolveQuestionType } = require('../utils/question-type');
 const { isUserInCourse } = require('../services/user-course');
-const { isFaculty } = require('../utils/auth');
+const { isAppAdministrator } = require('../utils/auth');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
 const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
@@ -38,8 +38,10 @@ const FLAG_STATUSES = new Set(["pending", "reviewed", "resolved", "dismissed"]);
 
 const getRequestUserId = (req) => req.user?._id || req.user?.id;
 
+// Membership is required for everyone but app administrators: an instructor
+// role elsewhere is not access to this course.
 async function canAccessCourse(req, courseId) {
-  return (await isFaculty(req.user)) || (await isUserInCourse(getRequestUserId(req), courseId));
+  return (await isAppAdministrator(req.user)) || (await isUserInCourse(getRequestUserId(req), courseId));
 }
 
 /**
@@ -456,7 +458,7 @@ const createQuizHandler = async (req, res) => {
       });
     }
 
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
     if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
@@ -579,9 +581,10 @@ const updateQuizHandler = async (req, res) => {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
 
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, existingQuiz.courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, existingQuiz.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
+    if (!(await assertCoInstructorPermission(req, res, existingQuiz.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
 
     const result = await quizService.updateQuiz(quizId, {
       name,
@@ -614,9 +617,10 @@ const deleteQuizHandler = async (req, res) => {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
 
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, quizToDelete.courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, quizToDelete.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
+    if (!(await assertCoInstructorPermission(req, res, quizToDelete.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
 
     const result = await quizService.deleteQuiz(quizId);
     
@@ -652,7 +656,7 @@ const addQuizQuestionsHandler = async (req, res) => {
       return res.status(400).json({ success: false, error: "Course ID is required" });
     }
 
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
     if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
@@ -725,7 +729,7 @@ const addExistingQuizQuestionsHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, quiz.courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
     if (!(await assertCoInstructorPermission(req, res, quiz.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
@@ -1483,7 +1487,7 @@ const getQuizSchedulesHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, quiz.courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
     const schedules = await quizScheduleService.getSchedulesForQuiz(quizId);
@@ -1510,7 +1514,7 @@ const updateQuizSchedulesHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!await isFaculty(req.user) && !await isUserInCourse(req.user._id || req.user.id, quiz.courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
 
@@ -1621,7 +1625,7 @@ const shiftQuizSchedulesHandler = async (req, res) => {
     }
 
     const userId = req.user._id || req.user.id;
-    if (!await isFaculty(req.user) && !await isUserInCourse(userId, courseId)) {
+    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
 

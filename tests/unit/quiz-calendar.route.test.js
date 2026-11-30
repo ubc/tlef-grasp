@@ -32,6 +32,7 @@ jest.mock('../../src/services/quiz-session', () => ({}));
 jest.mock('../../src/utils/auth', () => ({
   ROLES: { FACULTY: 'faculty', STAFF: 'staff', STUDENT: 'student' },
   isFaculty: jest.fn(),
+  isAppAdministrator: jest.fn().mockResolvedValue(false),
 }));
 
 jest.mock('../../src/utils/course-access', () => ({
