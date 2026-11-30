@@ -18,6 +18,7 @@ jest.mock('../../src/services/quiz-session', () => ({}));
 jest.mock('../../src/utils/auth', () => ({
   ROLES: { FACULTY: 'faculty', STAFF: 'staff', STUDENT: 'student' },
   isFaculty: jest.fn(),
+  isAppAdministrator: jest.fn().mockResolvedValue(false),
 }));
 jest.mock('../../src/utils/course-access', () => ({ hasStaffAccessInCourse: jest.fn() }));
 
@@ -25,6 +26,7 @@ const quizService = require('../../src/services/quiz');
 const scheduleService = require('../../src/services/quiz-schedule');
 const sectionService = require('../../src/services/course-section');
 const { isFaculty } = require('../../src/utils/auth');
+const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const quizRouter = require('../../src/routes/quiz');
 
 const URL = '/api/quiz/course/course-1/schedules/shift';
@@ -53,6 +55,7 @@ describe('POST /api/quiz/course/:courseId/schedules/shift', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     isFaculty.mockResolvedValue(true);
+    hasStaffAccessInCourse.mockResolvedValue(true);
     quizService.getQuizzesByCourse.mockResolvedValue([{ _id: 'q1' }, { _id: 'q2' }]);
     sectionService.getSectionsOwnedByUser.mockResolvedValue([{ _id: 's1' }]);
     scheduleService.shiftSchedules.mockResolvedValue([
