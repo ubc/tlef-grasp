@@ -8,6 +8,7 @@ const {
   setCanvasSectionLink,
   setMoodleSectionLink,
   removeSectionLmsLink,
+  confirmSectionLmsLink,
 } = require('../../src/services/lms-section-link');
 
 const COURSE_ID = '507f1f77bcf86cd799439011';
@@ -192,6 +193,39 @@ describe('LMS section-link persistence', () => {
       await setMoodleSectionLink(COURSE_ID, '102', { id: '84', name: 'M' }, { id: '901', name: 'G' }, USER_ID);
 
       expect(collection.updateOne.mock.calls[0][1].$set.lmsLink.instance).toBe('http://moodle.example.test:9200');
+    });
+  });
+
+  describe('after a change of owner (issue #187)', () => {
+    it('tells the browser the link waits for its new owner', async () => {
+      collection.findOne.mockResolvedValue({
+        lmsLink: {
+          provider: 'canvas',
+          externalCourseId: '42',
+          externalSectionId: '501',
+          ownerConfirmationPending: true,
+        },
+      });
+
+      const link = await getSectionLmsLink(COURSE_ID, '101');
+
+      expect(link.ownerConfirmationPending).toBe(true);
+    });
+
+    it('clears the flag when the new owner confirms an existing link', async () => {
+      collection.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+      expect(await confirmSectionLmsLink(COURSE_ID, '101')).toBe(true);
+
+      const [filter, update] = collection.updateOne.mock.calls[0];
+      expect(filter.lmsLink).toEqual({ $exists: true });
+      expect(update.$unset).toEqual({ 'lmsLink.ownerConfirmationPending': '' });
+    });
+
+    it('reports a section with no link', async () => {
+      collection.updateOne.mockResolvedValue({ matchedCount: 0 });
+
+      expect(await confirmSectionLmsLink(COURSE_ID, '101')).toBe(false);
     });
   });
 });

@@ -252,6 +252,13 @@ function createCanvasController(canvas, { capabilities } = {}) {
         });
       }
 
+      if (lmsSectionLinkService.isLinkAwaitingOwner(link)) {
+        return res.status(409).json({
+          success: false,
+          error: 'This section changed owner. Confirm or remove its Canvas link before syncing.',
+        });
+      }
+
       const instance = currentLmsInstance(CANVAS_PROVIDER);
       // Legacy links carry no instance and are taken to be this deployment's
       // Canvas; the sync backfills it.

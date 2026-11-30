@@ -16,6 +16,8 @@ jest.mock('../../src/services/course-section', () => ({
 
 jest.mock('../../src/services/lms-section-link', () => ({
   removeSectionLmsLink: jest.fn(),
+  confirmSectionLmsLink: jest.fn(),
+  getSectionLmsLink: jest.fn(),
 }));
 
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
@@ -62,5 +64,40 @@ describe('Provider-neutral LMS routes', () => {
 
     expect(response.status).toBe(403);
     expect(lmsSectionLinkService.removeSectionLmsLink).not.toHaveBeenCalled();
+  });
+
+  describe('POST .../link/confirm (issue #187)', () => {
+    const CONFIRM_URL = '/api/lms/courses/local-1/sections/101/link/confirm';
+
+    it('lets the section\u2019s new owner keep its link', async () => {
+      lmsSectionLinkService.confirmSectionLmsLink.mockResolvedValue(true);
+      lmsSectionLinkService.getSectionLmsLink.mockResolvedValue({
+        provider: 'canvas',
+        ownerConfirmationPending: false,
+      });
+
+      const response = await request(buildApp()).post(CONFIRM_URL);
+
+      expect(response.status).toBe(200);
+      expect(response.body.link.ownerConfirmationPending).toBe(false);
+      expect(lmsSectionLinkService.confirmSectionLmsLink).toHaveBeenCalledWith('local-1', '101');
+    });
+
+    it('404s a section with no link', async () => {
+      lmsSectionLinkService.confirmSectionLmsLink.mockResolvedValue(false);
+
+      const response = await request(buildApp()).post(CONFIRM_URL);
+
+      expect(response.status).toBe(404);
+    });
+
+    it('does not let anyone but the section\u2019s owner confirm it', async () => {
+      getSectionsOwnedByUser.mockResolvedValue([]);
+
+      const response = await request(buildApp()).post(CONFIRM_URL);
+
+      expect(response.status).toBe(403);
+      expect(lmsSectionLinkService.confirmSectionLmsLink).not.toHaveBeenCalled();
+    });
   });
 });

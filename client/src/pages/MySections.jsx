@@ -22,7 +22,7 @@ import {
   useSyncCanvasSectionStudents,
 } from "../hooks/useCanvasIntegration";
 import { useMoodleStatus } from "../hooks/useMoodleIntegration";
-import { useUnlinkLmsSection } from "../hooks/useLmsSectionLink";
+import { useConfirmLmsSectionLink, useUnlinkLmsSection } from "../hooks/useLmsSectionLink";
 import { prettyPeriod } from "../lib/academicPeriod";
 import {
   CANVAS_ROSTER_SYNC_DISABLED_NOTE,
@@ -110,9 +110,12 @@ export default function MySections() {
   }, [instructorSections, mySections, course]);
 
   const addMutation = useAddSections(courseId, {
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      const takenOver = data?.takenOver?.length || 0;
       showToast(
-        `Successfully added ${variables.sectionIds.length} section(s).`,
+        takenOver > 0
+          ? `Successfully added ${variables.sectionIds.length} section(s). You now own ${takenOver} section(s) another instructor had added; keep or remove any LMS link they made.`
+          : `Successfully added ${variables.sectionIds.length} section(s).`,
         "success"
       );
       setPeriod("");
@@ -194,6 +197,14 @@ export default function MySections() {
     onError: (error) =>
       showToast(error.message || "Failed to remove LMS section link", "error"),
   });
+
+  const confirmLinkMutation = useConfirmLmsSectionLink(courseId, {
+    onSuccess: () => showToast("LMS section link kept", "success"),
+    onError: (error) =>
+      showToast(error.message || "Failed to keep LMS section link", "error"),
+  });
+  const isConfirmingLink = (section) =>
+    confirmLinkMutation.isPending && confirmLinkMutation.variables === section.sectionId;
 
   const toggleSection = (key) =>
     setSelectedIds((prev) =>
@@ -414,6 +425,13 @@ export default function MySections() {
                                 : "Moodle"}{" "}
                               · {section.lmsLink.externalSectionName}
                             </p>
+                            {section.lmsLink.ownerConfirmationPending ? (
+                              <p className="mt-1 text-xs font-medium text-warning">
+                                <i className="fas fa-triangle-exclamation" aria-hidden="true" />{" "}
+                                Linked by this section's previous owner. Keep the
+                                link or remove it before it is used again.
+                              </p>
+                            ) : null}
                             {section.lmsLink.provider === "canvas" &&
                             section.lmsLink.lastSync?.at ? (
                               <p className="mt-0.5 text-xs text-muted">
@@ -514,6 +532,20 @@ export default function MySections() {
                               <i className="fas fa-plug" /> Connect Moodle
                             </a>
                           )
+                        ) : null}
+                        {section.lmsLink?.ownerConfirmationPending ? (
+                          <button
+                            type="button"
+                            aria-disabled={isConfirmingLink(section)}
+                            onClick={() => {
+                              if (!isConfirmingLink(section)) {
+                                confirmLinkMutation.mutate(section.sectionId);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+                          >
+                            <i className="fas fa-check" aria-hidden="true" /> Keep LMS Link
+                          </button>
                         ) : null}
                         {section.lmsLink ? (
                           <button

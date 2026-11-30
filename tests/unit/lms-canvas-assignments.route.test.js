@@ -22,6 +22,7 @@ jest.mock('../../src/services/course-section', () => ({
   getSectionsOwnedByUser: jest.fn(),
 }));
 jest.mock('../../src/services/lms-section-link', () => ({
+  isLinkAwaitingOwner: jest.requireActual('../../src/services/lms-section-link').isLinkAwaitingOwner,
   setCanvasSectionLink: jest.fn(),
 }));
 jest.mock('../../src/services/quiz', () => ({

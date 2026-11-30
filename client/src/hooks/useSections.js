@@ -89,7 +89,8 @@ export function useRecycleSection(courseId, options) {
 }
 
 // Per-row UBC Academic API sync. Owner-guarded route of its own, so it never
-// goes through add-sections (which re-stamps section ownership).
+// goes through add-sections (which may hand the section to a co-instructor who
+// teaches it).
 export function useSyncSectionStudents(courseId, options) {
   const queryClient = useQueryClient();
   return useMutation({

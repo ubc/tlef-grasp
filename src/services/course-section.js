@@ -25,19 +25,60 @@ const DROPPED_REASONS = {
 // matches a missing field as well as an explicit null.
 const ACTIVE_ENROLLMENT = { droppedAt: null };
 
+/**
+ * Create a section in a course, or refresh an existing one's period details.
+ * `owner` is recorded only when the section is new or has no owner yet: an
+ * existing owner is never replaced here (issue #187). A change of owner goes
+ * through transferSectionOwner.
+ */
 const upsertCourseSection = async (courseId, { sectionId, sectionNumber, academicPeriod, academicPeriodName, owner }) => {
   const db = await databaseService.connect();
-  const updateData = { sectionNumber, academicPeriod, academicPeriodName };
-  if (owner) updateData.owner = toObjectId(owner);
-  
-  await db.collection('grasp_course_section').updateOne(
-    { courseId: toObjectId(courseId), sectionId },
+  const collection = db.collection('grasp_course_section');
+  const filter = { courseId: toObjectId(courseId), sectionId };
+  const ownerId = owner ? toObjectId(owner) : null;
+
+  await collection.updateOne(
+    filter,
     {
-      $set: updateData,
-      $setOnInsert: { courseId: toObjectId(courseId), sectionId, createdAt: new Date() },
+      $set: { sectionNumber, academicPeriod, academicPeriodName },
+      $setOnInsert: {
+        courseId: toObjectId(courseId),
+        sectionId,
+        createdAt: new Date(),
+        ...(ownerId ? { owner: ownerId } : {}),
+      },
     },
     { upsert: true }
   );
+
+  // A legacy section with no owner takes the one given. `null` matches a
+  // missing field as well as an explicit null.
+  if (ownerId) {
+    await collection.updateOne({ ...filter, owner: null }, { $set: { owner: ownerId } });
+  }
+};
+
+/**
+ * Hand an existing section to a new owner. Its roster is untouched. An LMS
+ * link the previous owner made is kept but flagged, so the new owner has to
+ * confirm or remove it before it is used again (see lms-section-link).
+ * Returns whether the section exists.
+ */
+const transferSectionOwner = async (courseId, sectionId, newOwner, { now = new Date() } = {}) => {
+  const db = await databaseService.connect();
+  const collection = db.collection('grasp_course_section');
+  const filter = { courseId: toObjectId(courseId), sectionId };
+
+  const result = await collection.updateOne(filter, {
+    $set: { owner: toObjectId(newOwner), ownerChangedAt: now, updatedAt: now },
+  });
+  if (result.matchedCount !== 1) return false;
+
+  await collection.updateOne(
+    { ...filter, lmsLink: { $exists: true } },
+    { $set: { 'lmsLink.ownerConfirmationPending': true } }
+  );
+  return true;
 };
 
 const getCourseSections = async (courseId) => {
@@ -317,6 +358,7 @@ module.exports = {
   SECTION_ENROLLMENT_SOURCES,
   DROPPED_REASONS,
   upsertCourseSection,
+  transferSectionOwner,
   getCourseSections,
   upsertUserCourseSection,
   dropUserCourseSection,

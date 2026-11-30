@@ -24,7 +24,9 @@ export const CANVAS_ROSTER_SYNC_DISABLED_NOTE =
  *                       not include roster sync: a short note, no button;
  *   "academic"        — the UBC Academic API "Sync Students";
  *   "none"            — no button yet (status still loading, or Canvas not
- *                       connected: the row offers "Connect Canvas").
+ *                       connected: the row offers "Connect Canvas"), or the
+ *                       section changed owner and its new owner has not yet
+ *                       kept or removed its Canvas link (issue #187).
  * A Canvas-linked section never falls back to the Academic API while Canvas is
  * configured: once linked, its students come from Canvas only.
  */
@@ -32,6 +34,7 @@ export function sectionSyncMode(section, canvas) {
   if (section?.lmsLink?.provider !== "canvas") return "academic";
   if (canvas.pending) return "none";
   if (!canvas.enabled) return "academic";
+  if (section.lmsLink.ownerConfirmationPending) return "none";
   if (!canvas.connected) return "none";
   return canvas.capabilities?.rosterSync === false ? "canvas-disabled" : "canvas";
 }
