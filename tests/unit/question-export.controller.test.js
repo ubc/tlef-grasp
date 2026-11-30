@@ -144,6 +144,20 @@ describe('createCSVExport', () => {
     expect(row).toContain(QUESTION_TYPES.MULTIPLE_CHOICE);
   });
 
+  test('cells a spreadsheet would run as formulas are kept as plain text', () => {
+    const hostile = {
+      ...mcQuestion,
+      title: '=HYPERLINK("http://example.test","Click")',
+      options: { ...mcQuestion.options, A: { text: '@SUM(1+1)', feedback: '' } },
+      learningObjectiveName: '+cmd',
+    };
+    const row = createCSVExport('COURSE', [hostile]).trim().split('\n')[1];
+    expect(row).toContain(`"'=HYPERLINK(""http://example.test"",""Click"")"`);
+    expect(row).toContain(`"'@SUM(1+1)"`);
+    expect(row).toContain(`"'+cmd"`);
+    expect(row).not.toMatch(/(^|,)"[=+\-@]/);
+  });
+
   test('an image-only option shows its caption in the CSV (issue #146)', () => {
     const withImage = {
       ...mcQuestion,

@@ -27,6 +27,7 @@ const { MC_OPTION_KEYS, correctAnswerKey } = require('../utils/mc-options');
 const { withoutImportFields } = require('../utils/import-provenance');
 const { filterH5PExportableQuestions, buildH5PPackage, labelText } = require('../utils/h5p-export');
 const { toCanvasCalculation } = require('../utils/canvas-calculation-export');
+const { guardFormula } = require('../utils/csv');
 const databaseService = require('../services/database');
 
 // --- Objective enrichment for export ----------------------------------------
@@ -205,9 +206,11 @@ function escapeHtmlForQTI(text, options) {
   return html ? escapeXml(`<div>${html}</div>`) : '';
 }
 
-// Wrap a value as a properly-escaped CSV field (double embedded quotes).
+// Wrap a value as a properly-escaped CSV field (double embedded quotes), with
+// text a spreadsheet would run as a formula kept as plain text.
 function csvField(value) {
-  return `"${String(value === null || value === undefined ? '' : value).replace(/"/g, '""')}"`;
+  const text = guardFormula(String(value === null || value === undefined ? '' : value));
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
 // What a Canvas (QTI) export contains (#63): every question, each calculation
