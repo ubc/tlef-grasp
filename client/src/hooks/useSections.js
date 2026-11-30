@@ -58,7 +58,6 @@ export function invalidateSectionRosterQueries(queryClient, courseId) {
   queryClient.invalidateQueries({ queryKey: queryKeys.myCourseSections(courseId) });
   queryClient.invalidateQueries({ queryKey: queryKeys.courseSections(courseId) });
   queryClient.invalidateQueries({ queryKey: queryKeys.courseUsers(courseId) });
-  queryClient.invalidateQueries({ queryKey: queryKeys.availableUsers(courseId) });
   // Prefix of queryKeys.userSearch: every cached "add person" search.
   queryClient.invalidateQueries({ queryKey: ["user-search", courseId] });
   queryClient.invalidateQueries({ queryKey: queryKeys.courseAccessLog(courseId) });

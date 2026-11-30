@@ -12,16 +12,6 @@ export function useCourseUsers(courseId) {
   return { ...query, users: query.data?.users || [] };
 }
 
-export function useAvailableUsers(courseId, { enabled = true } = {}) {
-  const query = useQuery({
-    queryKey: queryKeys.availableUsers(courseId),
-    queryFn: () => api.get(`/api/users/all/not-in-course/${courseId}`),
-    enabled: !!courseId && enabled,
-  });
-
-  return { ...query, users: query.data?.users || [] };
-}
-
 // Search-only picker for adding someone by hand (issue #115): the server
 // returns at most a handful of non-member accounts matching an email or name,
 // never the whole user base. Disabled below the server's minimum query length.
@@ -61,7 +51,6 @@ function useInvalidateUserLists(courseId) {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.courseUsers(courseId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.availableUsers(courseId) });
     queryClient.invalidateQueries({ queryKey: ["user-search", courseId] });
     queryClient.invalidateQueries({ queryKey: queryKeys.courseAccessLog(courseId) });
   };

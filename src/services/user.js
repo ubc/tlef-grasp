@@ -525,86 +525,6 @@ function filterUsersNotInCourse(users, userIdsInCourse) {
     });
 }
 
-/**
- * Get all staff users (non-faculty) that are not in a specific course
- * @param {string|ObjectId} courseId - Course ID
- * @returns {Promise<Array>} Array of staff users not in the course
- */
-async function getStaffUsersNotInCourse(courseId) {
-    try {
-        const db = await databaseService.connect();
-        const userCollection = db.collection("grasp_user");
-        
-        const userIdsInCourse = await getUserIdsInCourse(db, courseId);
-        const allUsers = await userCollection.find({}).toArray();
-        
-        // Filter to get staff users (have staff affiliation but not faculty).
-        // A promoted TA is excluded: their staff affiliation was granted by an
-        // instructor for one specific course, so outside it they are a student —
-        // the same rule resolveCourseRole applies. This keeps the two pickers a
-        // partition, so getAllUsersNotInCourseHandler cannot list them twice.
-        const staffUsers = allUsers.filter(user => {
-            if (!user.affiliation) return false;
-            if (user.staffViaTaPromotion) return false;
-
-            const affiliations = Array.isArray(user.affiliation)
-                ? user.affiliation
-                : String(user.affiliation).split(',').map(a => a.trim());
-
-            const hasStaff = affiliations.includes('staff');
-            const hasFaculty = affiliations.includes('faculty');
-
-            return hasStaff && !hasFaculty;
-        });
-        
-        return filterUsersNotInCourse(staffUsers, userIdsInCourse);
-    } catch (error) {
-        console.error("Error getting staff users not in course:", error);
-        throw error;
-    }
-}
-
-/**
- * Get all students (affiliation includes 'student' or 'affiliate') that are not in a specific course
- * @param {string|ObjectId} courseId - Course ID
- * @returns {Promise<Array>} Array of students not in the course
- */
-async function getStudentsNotInCourse(courseId) {
-    try {
-        const db = await databaseService.connect();
-        const userCollection = db.collection("grasp_user");
-        
-        const userIdsInCourse = await getUserIdsInCourse(db, courseId);
-        const allUsers = await userCollection.find({}).toArray();
-        
-        // Student if they have the student or affiliate affiliation and are not
-        // faculty. The staff affiliation still excludes them — genuine SAML
-        // staff are offered by getStaffUsersNotInCourse instead, so they stay
-        // addable — but a promoted TA is a student everywhere except the one
-        // course they were promoted in, which is why the flag overrides it.
-        // Before this they were offered only under "staff", so adding one to a
-        // second course as a learner meant picking them out of the wrong list.
-        const students = allUsers.filter(user => {
-            if (!user.affiliation) return false;
-
-            const affiliations = Array.isArray(user.affiliation)
-                ? user.affiliation
-                : String(user.affiliation).split(',').map(a => a.trim());
-
-            const hasStudent = affiliations.includes('student') || affiliations.includes('affiliate');
-            const hasStaff = affiliations.includes('staff') && !user.staffViaTaPromotion;
-            const hasFaculty = affiliations.includes('faculty');
-
-            return hasStudent && !hasStaff && !hasFaculty;
-        });
-        
-        return filterUsersNotInCourse(students, userIdsInCourse);
-    } catch (error) {
-        console.error("Error getting students not in course:", error);
-        throw error;
-    }
-}
-
 // Cap on search hits: the picker is for finding one known person by email or
 // name, not for browsing the user base.
 const SEARCH_RESULT_LIMIT = 10;
@@ -724,7 +644,5 @@ module.exports = {
     grantPromotedStaffAffiliation,
     revokePromotedStaffAffiliation,
     updateUserProfile,
-    getStaffUsersNotInCourse,
-    getStudentsNotInCourse,
     searchUsersNotInCourse,
 };

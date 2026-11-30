@@ -31,8 +31,6 @@ jest.mock('../../src/services/user-course', () => {
 });
 
 jest.mock('../../src/services/user', () => ({
-  getStaffUsersNotInCourse: jest.fn(),
-  getStudentsNotInCourse: jest.fn(),
   searchUsersNotInCourse: jest.fn(),
   getUserById: jest.fn(),
   grantPromotedStaffAffiliation: jest.fn(),
