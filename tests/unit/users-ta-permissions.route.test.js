@@ -38,8 +38,6 @@ jest.mock('../../src/services/course-access-log', () => {
 
 
 jest.mock('../../src/services/user', () => ({
-  getStaffUsersNotInCourse: jest.fn(),
-  getStudentsNotInCourse: jest.fn(),
   getUserById: jest.fn(),
   grantPromotedStaffAffiliation: jest.fn(),
   revokePromotedStaffAffiliation: jest.fn(),

@@ -1,7 +1,7 @@
 // The users API never sends a person's Canvas identities. Roster sync stores
 // each student's Canvas account under grasp_user.lmsAccounts (SIS user id,
 // login id, Canvas name); the Users page is open to TAs, so its rows, and the
-// faculty-only "not in course" lists, must carry chosen fields only, never the
+// faculty-only "add people" search, must carry chosen fields only, never the
 // user document.
 
 const express = require('express');
@@ -28,8 +28,6 @@ jest.mock('../../src/services/user-course', () => {
 });
 
 jest.mock('../../src/services/user', () => ({
-  getStaffUsersNotInCourse: jest.fn(),
-  getStudentsNotInCourse: jest.fn(),
   searchUsersNotInCourse: jest.fn(),
   getUserById: jest.fn(),
   grantPromotedStaffAffiliation: jest.fn(),
@@ -166,52 +164,42 @@ describe('GET /api/users/course/:courseId', () => {
   });
 });
 
-describe('GET /api/users/*/not-in-course/:courseId', () => {
-  const staffDoc = {
-    _id: 'staff-1',
-    puid: 'staff-1',
-    email: 'staff1@ubc.ca',
-    displayName: 'Staff One',
-    legalName: 'Staff One',
-    affiliation: ['staff'],
-    lmsAccounts: [CANVAS_ACCOUNT],
-  };
-  const studentDoc = {
-    _id: 'stu-3',
-    puid: 'stu-3',
-    email: 'stu3@student.ubc.ca',
-    displayName: 'Student Three',
-    legalName: 'Student Three',
-    affiliation: ['student'],
-    lmsAccounts: [CANVAS_ACCOUNT],
-  };
-  const summary = (doc) => ({
-    _id: doc._id,
-    email: doc.email,
-    displayName: doc.displayName,
-    legalName: doc.legalName,
-    affiliation: doc.affiliation,
-  });
-
-  beforeEach(() => {
+describe('GET /api/users/search/not-in-course/:courseId', () => {
+  it('lists matching accounts by summary fields only', async () => {
     userCourseService.isUserInCourse.mockResolvedValue(true);
-    userService.getStaffUsersNotInCourse.mockResolvedValue([staffDoc]);
-    userService.getStudentsNotInCourse.mockResolvedValue([studentDoc]);
-  });
+    userService.searchUsersNotInCourse.mockResolvedValue([
+      {
+        _id: 'stu-3',
+        puid: 'stu-3',
+        email: 'stu3@student.ubc.ca',
+        displayName: 'Student Three',
+        legalName: 'Student Three',
+        affiliation: ['student'],
+        lmsAccounts: [CANVAS_ACCOUNT],
+      },
+    ]);
 
-  it.each([
-    ['staff', () => [summary(staffDoc)]],
-    ['students', () => [summary(studentDoc)]],
-    ['all', () => [
-      { ...summary(staffDoc), role: 'staff' },
-      { ...summary(studentDoc), role: 'student' },
-    ]],
-  ])('/%s lists accounts by summary fields only', async (list, expected) => {
+    const res = await request(buildApp(instructor))
+      .get(`/api/users/search/not-in-course/${COURSE_ID}?q=student`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.users).toEqual([
+      expect.objectContaining({ _id: 'stu-3', email: 'stu3@student.ubc.ca' }),
+    ]);
+    expect(res.body.users[0]).not.toHaveProperty('lmsAccounts');
+    expect(JSON.stringify(res.body)).not.toMatch(CANVAS_VALUES);
+  });
+});
+
+// The full not-in-course lists were replaced by the search above (issue #115)
+// and removed (issue #189).
+describe('removed not-in-course list routes', () => {
+  it.each(['staff', 'students', 'all'])('/%s/not-in-course returns 404', async (list) => {
+    userCourseService.isUserInCourse.mockResolvedValue(true);
+
     const res = await request(buildApp(instructor))
       .get(`/api/users/${list}/not-in-course/${COURSE_ID}`);
 
-    expect(res.status).toBe(200);
-    expect(res.body.users).toEqual(expected());
-    expect(JSON.stringify(res.body)).not.toMatch(CANVAS_VALUES);
+    expect(res.status).toBe(404);
   });
 });

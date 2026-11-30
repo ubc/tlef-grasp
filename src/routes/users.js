@@ -6,9 +6,6 @@ const { requireActiveCourse } = require('../middleware/course-archive');
 // Archived courses take no roster changes, and expose no roster to anyone but
 // their owner.
 router.use("/course/:courseId", requireActiveCourse());
-router.use("/staff/not-in-course/:courseId", requireActiveCourse());
-router.use("/students/not-in-course/:courseId", requireActiveCourse());
-router.use("/all/not-in-course/:courseId", requireActiveCourse());
 router.use("/search/not-in-course/:courseId", requireActiveCourse());
 
 // Resolve the current user's effective role in the selected course.
@@ -16,15 +13,6 @@ router.get("/course/:courseId/access", usersController.getCourseAccessHandler);
 
 // Get all users in a course
 router.get("/course/:courseId", usersController.getCourseUsersHandler);
-
-// Get all staff users not in a course
-router.get("/staff/not-in-course/:courseId", usersController.getStaffUsersNotInCourseHandler);
-
-// Get all students not in a course
-router.get("/students/not-in-course/:courseId", usersController.getStudentsNotInCourseHandler);
-
-// Get all users not in a course (combined - faculty, staff, students)
-router.get("/all/not-in-course/:courseId", usersController.getAllUsersNotInCourseHandler);
 
 // Search non-member accounts by email or name, to add one by hand (issue #115)
 router.get("/search/not-in-course/:courseId", usersController.searchUsersNotInCourseHandler);

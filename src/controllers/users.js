@@ -10,8 +10,6 @@ const {
   MEMBERSHIP_SOURCES,
 } = require('../services/user-course');
 const {
-  getStaffUsersNotInCourse,
-  getStudentsNotInCourse,
   searchUsersNotInCourse,
   getUserById,
   grantPromotedStaffAffiliation,
@@ -443,128 +441,6 @@ const getCourseUsersHandler = async (req, res) => {
   }
 };
 
-const getStaffUsersNotInCourseHandler = async (req, res) => {
-  try {
-    const { courseId } = req.params;
-
-    // Only faculty can view available staff
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "Only faculty can view available staff" 
-      });
-    }
-
-    // Check if user is in course
-    if (!(await isUserInCourse(req.user.id || req.user._id, courseId))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "User is not in course" 
-      });
-    }
-
-    const staffUsers = await getStaffUsersNotInCourse(courseId);
-
-    res.json({
-      success: true,
-      users: staffUsers.map(toUserSummary),
-    });
-  } catch (error) {
-    console.error("Error fetching staff users not in course:", error);
-    res.status(500).json({ 
-      success: false,
-      error: "Failed to fetch staff users" 
-    });
-  }
-};
-
-const getStudentsNotInCourseHandler = async (req, res) => {
-  try {
-    const { courseId } = req.params;
-
-    // Only faculty can view available students
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "Only faculty can view available students" 
-      });
-    }
-
-    // Check if user is in course
-    if (!(await isUserInCourse(req.user.id || req.user._id, courseId))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "User is not in course" 
-      });
-    }
-
-    const students = await getStudentsNotInCourse(courseId);
-
-    res.json({
-      success: true,
-      users: students.map(toUserSummary),
-    });
-  } catch (error) {
-    console.error("Error fetching students not in course:", error);
-    res.status(500).json({ 
-      success: false,
-      error: "Failed to fetch students" 
-    });
-  }
-};
-
-const getAllUsersNotInCourseHandler = async (req, res) => {
-  try {
-    const { courseId } = req.params;
-
-    // Only faculty can view available users
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "Only faculty can view available users" 
-      });
-    }
-
-    // Check if user is in course
-    if (!(await isUserInCourse(req.user.id || req.user._id, courseId))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "User is not in course" 
-      });
-    }
-
-    // Get both staff and students not in course
-    const [staffUsers, studentUsers] = await Promise.all([
-      getStaffUsersNotInCourse(courseId),
-      getStudentsNotInCourse(courseId)
-    ]);
-
-    // Combine and add role info
-    const allUsers = [
-      ...staffUsers.map(u => ({ ...toUserSummary(u), role: 'staff' })),
-      ...studentUsers.map(u => ({ ...toUserSummary(u), role: 'student' }))
-    ];
-
-    // Sort alphabetically by displayName
-    allUsers.sort((a, b) => {
-      const nameA = (a.displayName || '').toLowerCase();
-      const nameB = (b.displayName || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-
-    res.json({
-      success: true,
-      users: allUsers,
-    });
-  } catch (error) {
-    console.error("Error fetching all users not in course:", error);
-    res.status(500).json({ 
-      success: false,
-      error: "Failed to fetch users" 
-    });
-  }
-};
-
 /**
  * GET /api/users/search/not-in-course/:courseId?q=
  * Find accounts to add by hand (issue #115). Search-only: the instructor
@@ -846,9 +722,6 @@ module.exports = {
   ADD_ROLES,
   getCourseAccessHandler,
   getCourseUsersHandler,
-  getStaffUsersNotInCourseHandler,
-  getStudentsNotInCourseHandler,
-  getAllUsersNotInCourseHandler,
   searchUsersNotInCourseHandler,
   addUserToCourseHandler,
   removeUserFromCourseHandler,
