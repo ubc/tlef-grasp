@@ -10,6 +10,7 @@ describe('groupForOperation', () => {
   it('groups the pipeline stages an instructor action maps to', () => {
     expect(groupForOperation('pdf-page-image')).toBe('document-parsing');
     expect(groupForOperation('pptx-slide-image')).toBe('document-parsing');
+    expect(groupForOperation('docx-image')).toBe('document-parsing');
     expect(groupForOperation('outline-batch')).toBe('outline-generation');
     expect(groupForOperation('outline-consolidate')).toBe('outline-generation');
     expect(groupForOperation('objective-generate')).toBe('objective-generation');

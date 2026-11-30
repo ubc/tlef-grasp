@@ -64,6 +64,26 @@ export const PROMPT_FIELDS = [
     ],
   },
   {
+    key: "pdfImageDescription",
+    label: "PDF Image Extraction Prompt",
+    rows: 8,
+    description:
+      "Used when a PDF page contains scanned text, equations, diagrams, or charts that need vision-model transcription and description.",
+    variables: [
+      ["{contextText}", "The text already extracted from the same page."],
+    ],
+  },
+  {
+    key: "docxImageDescription",
+    label: "Word Document Image Extraction Prompt",
+    rows: 8,
+    description:
+      "Used when Word (.docx) uploads contain embedded images, charts, or diagrams that need vision-model descriptions.",
+    variables: [
+      ["{contextText}", "Up to 300 characters of text surrounding the image."],
+    ],
+  },
+  {
     key: "openEndedGrading",
     label: "Open-Ended Answer Grading Prompt",
     rows: 12,

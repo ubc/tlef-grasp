@@ -99,7 +99,13 @@ describe('ingestMaterialFile', () => {
     jest.clearAllMocks();
     jest.spyOn(console, 'log').mockImplementation(() => {});
     getCourseById.mockResolvedValue({ courseName: 'Biochemistry' });
-    settingsService.getSettings.mockResolvedValue({ prompts: { powerPointImageDescription: 'Describe {slideNumber}' } });
+    settingsService.getSettings.mockResolvedValue({
+      prompts: {
+        powerPointImageDescription: 'Describe {slideNumber}',
+        pdfImageDescription: 'PDF page: {contextText}',
+        docxImageDescription: 'Word: {contextText}',
+      },
+    });
     parseInWorker.mockResolvedValue({ content: 'Parsed text.', tokenUsage: 12 });
     ragService.addDocumentToRAG.mockResolvedValue(['chunk-1']);
     ragService.deleteDocumentFromRAG.mockResolvedValue(undefined);
@@ -114,7 +120,7 @@ describe('ingestMaterialFile', () => {
   it('indexes, stores and outlines the extracted text under one source id', async () => {
     const result = await ingestMaterialFile(file({ sourceId: 'source-1', documentTitle: 'Week 1' }));
 
-    expect(parseInWorker).toHaveBeenCalledWith('pdf', expect.any(Buffer), 'medium');
+    expect(parseInWorker).toHaveBeenCalledWith('pdf', expect.any(Buffer), 'medium', 'PDF page: {contextText}');
     expect(ragService.addDocumentToRAG).toHaveBeenCalledWith(
       'Parsed text.',
       {
@@ -157,10 +163,11 @@ describe('ingestMaterialFile', () => {
     expect(saveMaterial.mock.calls[1][2]).not.toHaveProperty('lms');
   });
 
-  it('parses a Word file by its type and stores the canonical MIME type', async () => {
+  it('parses a Word file by its type with the course\'s prompt and stores the canonical MIME type', async () => {
     await ingestMaterialFile(file({ fileName: 'guide.docx', mimeType: 'application/octet-stream' }));
 
-    expect(parseInWorker).toHaveBeenCalledWith('docx', expect.any(Buffer));
+    expect(parseInWorker).toHaveBeenCalledWith('docx', expect.any(Buffer), 'Word: {contextText}', 'medium');
+    expect(settingsService.getSettings).toHaveBeenCalledTimes(1);
     expect(saveMaterial.mock.calls[0][2].fileType).toBe(DOCX);
   });
 
