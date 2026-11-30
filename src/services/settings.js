@@ -8,6 +8,8 @@ const KEY_MAP = {
     'prompts.objectiveGenerationManual': 'prompt_objective_generation_manual',
     'prompts.objectiveGenerationTranscript': 'prompt_objective_generation_transcript',
     'prompts.powerPointImageDescription': 'prompt_powerpoint_image_description',
+    'prompts.pdfImageDescription': 'prompt_pdf_image_description',
+    'prompts.docxImageDescription': 'prompt_docx_image_description',
     'prompts.openEndedGrading': 'prompt_open_ended_grading',
     'prompts.fillInTheBlankGrading': 'prompt_fill_in_the_blank_grading',
     'coInstructorPermissions': 'co_instructor_permissions',

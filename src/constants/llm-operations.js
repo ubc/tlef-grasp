@@ -11,8 +11,8 @@
 
 const OPERATION_GROUPS = {
   "document-parsing": {
-    label: "PDF / PPT parsing",
-    operations: ["pdf-page-image", "pptx-slide-image"],
+    label: "PDF / Word / PPT parsing",
+    operations: ["pdf-page-image", "docx-image", "pptx-slide-image"],
   },
   "outline-generation": {
     label: "Outline generation",

@@ -40,27 +40,24 @@ const extractMaterialText = async ({ courseId, buffer, fileName, mimeType }) => 
     // otherwise freeze every in-flight request on the event loop.
     // Resolved here, not in the worker: the worker thread has no database
     // connection, so it cannot read the course's settings itself.
-    let parsingEffort = null;
+    // If settings cannot be read, each parser falls back to its default prompt
+    // and the env-configured effort.
+    let settings = null;
     try {
-        parsingEffort = effortForStage(await settingsService.getSettings(courseId), 'pdf-page-image');
+        settings = await settingsService.getSettings(courseId);
     } catch (settingsError) {
-        console.error("Error resolving parsing reasoning effort:", settingsError);
+        console.error("Error reading course settings for parsing:", settingsError);
     }
+    const parsingEffort = settings ? effortForStage(settings, 'pdf-page-image') : null;
+    const prompts = settings?.prompts || {};
 
     let parsed;
     if (kind === "pdf") {
-        parsed = await parseInWorker("pdf", buffer, parsingEffort);
+        parsed = await parseInWorker("pdf", buffer, parsingEffort, prompts.pdfImageDescription);
     } else if (kind === "docx") {
-        parsed = await parseInWorker("docx", buffer);
+        parsed = await parseInWorker("docx", buffer, prompts.docxImageDescription, parsingEffort);
     } else {
-        let powerPointPrompt;
-        try {
-            const settings = await settingsService.getSettings(courseId);
-            powerPointPrompt = settings?.prompts?.powerPointImageDescription;
-        } catch (settingsError) {
-            console.error("Error getting PowerPoint extraction prompt:", settingsError);
-        }
-        parsed = await parseInWorker("pptx", buffer, fileName, powerPointPrompt, parsingEffort);
+        parsed = await parseInWorker("pptx", buffer, fileName, prompts.powerPointImageDescription, parsingEffort);
     }
     return { content: parsed.content, tokenUsage: parsed.tokenUsage || 0, fileType };
 };

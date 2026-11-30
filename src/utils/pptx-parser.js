@@ -3,46 +3,18 @@ const os = require("os");
 const path = require("path");
 const { DocumentParsingModule } = require("ubc-genai-toolkit-document-parsing");
 const { POWERPOINT_IMAGE_DESCRIPTION_PROMPT } = require("../constants/app-constants");
-const { IMAGE_DESCRIPTION_SCHEMA } = require("../constants/llm-schemas");
-const { generateStructured } = require("./structured-llm");
-const { getVisionModel } = require("./llm-provider");
+const { renderPromptTemplate, describeImage } = require("./image-description");
 
-function renderPrompt(template, image) {
-  const promptTemplate = template && template.trim()
-    ? template
-    : POWERPOINT_IMAGE_DESCRIPTION_PROMPT;
-  return promptTemplate
-    .replaceAll("{slideNumber}", String(image.slideNumber))
-    .replaceAll("{fileName}", image.fileName || "");
-}
-
-async function describeSlideImage(image, promptTemplate, effort) {
-  const prompt = renderPrompt(promptTemplate, image);
-
-  const { content: rawContent, usage } = await generateStructured({
-    prompt,
-    schema: IMAGE_DESCRIPTION_SCHEMA,
-    images: [{ data: image.data.toString("base64"), mimeType: image.mimeType }],
-    model: getVisionModel(),
-    effort,
-    schemaName: "image_description",
+function describeSlideImage(image, promptTemplate, effort) {
+  return describeImage({
+    prompt: renderPromptTemplate(promptTemplate, POWERPOINT_IMAGE_DESCRIPTION_PROMPT, {
+      slideNumber: image.slideNumber,
+      fileName: image.fileName || "",
+    }),
+    image: { data: image.data.toString("base64"), mimeType: image.mimeType },
     operation: "pptx-slide-image",
+    effort,
   });
-
-  let description = "";
-  try {
-    const cleanContent = (rawContent || "{}")
-      .replace(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/g, "$1")
-      .trim();
-    description = JSON.parse(cleanContent).description || "";
-  } catch {
-    description = rawContent || "";
-  }
-
-  if (description.toLowerCase().includes("decorative") && description.length < 150) {
-    return { description: null, usage };
-  }
-  return { description, usage };
 }
 
 async function parsePptx(buffer, fileName = "presentation.pptx", promptTemplate = POWERPOINT_IMAGE_DESCRIPTION_PROMPT, effort = null) {

@@ -1,40 +1,18 @@
 const sharp = require("sharp");
-const { generateStructured } = require("./structured-llm");
-const { getVisionModel } = require("../utils/llm-provider");
-const { IMAGE_DESCRIPTION_SCHEMA } = require("../constants/llm-schemas");
-const fs = require("fs").promises;
-const path = require("path");
+const { PDF_IMAGE_DESCRIPTION_PROMPT } = require("../constants/app-constants");
+const { renderPromptTemplate, describeImage } = require("./image-description");
 
-async function describeImage(base64Image, contextText, effort) {
+// Effort and the prompt are resolved on the main thread and passed in: this
+// runs inside a parse worker, which has no database connection to read course
+// settings.
+async function describeRegion(base64Image, contextText, promptTemplate, effort) {
   try {
-    const prompt = `You are an expert data extractor. You MUST precisely transcribe EVERY single word, number, equation, and label visible in the image. Do NOT skip any text, even if it is a large heading, handwritten, or appears to be a definition. Treat the image as the single source of truth. After transcribing all text exactly as written, describe the visual relationships, diagrams, or charts. Surrounding text context is provided for understanding, not as an excuse to skip text: "${contextText}"\nRespond ONLY in valid JSON format with a single key "description" containing your full transcription and description. If the image is entirely decorative, set the description to "decorative".`;
-
-    // Effort is resolved on the main thread and passed in: this runs inside a
-    // parse worker, which has no database connection to read course settings.
-    // Schema-constrained decoding guarantees the { description } shape on the
-    // Ollama (vision) path.
-    const { content: rawContent, usage } = await generateStructured({
-      prompt,
-      schema: IMAGE_DESCRIPTION_SCHEMA,
+    return await describeImage({
+      prompt: renderPromptTemplate(promptTemplate, PDF_IMAGE_DESCRIPTION_PROMPT, { contextText }),
+      image: base64Image,
       operation: "pdf-page-image",
-      images: [base64Image],
-      model: getVisionModel(),
       effort,
     });
-
-    let description = "";
-    try {
-      const cleanContent = (rawContent || "{}").replace(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/g, '$1').trim();
-      const parsed = JSON.parse(cleanContent);
-      description = parsed.description || "";
-    } catch (e) {
-      description = rawContent || "";
-    }
-
-    if (description.toLowerCase().includes("decorative") && description.length < 150) {
-      return { description: null, usage };
-    }
-    return { description, usage };
   } catch (error) {
     console.error("Error describing image:", error);
     return { description: null, usage: { totalTokens: 0 } };
@@ -80,7 +58,7 @@ function clusterOcrItems(items, threshold = 60) {
  * 3. VLM (OpenAI) as a "Visual Healer" for equations and diagrams.
  * 4. NFKC Normalization for robust searchability.
  */
-async function parsePdf(buffer, effort = null) {
+async function parsePdf(buffer, effort = null, promptTemplate = PDF_IMAGE_DESCRIPTION_PROMPT) {
   const { LiteParse } = await import("@llamaindex/liteparse");
   const parser = new LiteParse({ ocrEnabled: true });
 
@@ -156,7 +134,7 @@ async function parsePdf(buffer, effort = null) {
                 const base64 = croppedBuffer.toString('base64');
                 const contextText = pageText;  
                 
-                const vlmResult = await describeImage(base64, contextText, effort);
+                const vlmResult = await describeRegion(base64, contextText, promptTemplate, effort);
                 
                 if (vlmResult && vlmResult.usage) {
                   totalTokens += vlmResult.usage.totalTokens || vlmResult.usage.total_tokens || 0;
