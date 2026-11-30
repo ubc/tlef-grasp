@@ -11,13 +11,12 @@ const NOT_ENOUGH_DATA = "not enough data";
 
 // Text a spreadsheet would run as a formula (CSV injection) is prefixed with
 // an apostrophe, which spreadsheets display as plain text.
-const FORMULA_START = /^[=+\-@\t\r]/;
+const { guardFormula } = require("./csv");
 
 function cell(value) {
     if (value === null || value === undefined) return "";
     if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
-    let text = String(value);
-    if (FORMULA_START.test(text)) text = `'${text}`;
+    const text = guardFormula(String(value));
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
