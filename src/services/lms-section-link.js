@@ -36,6 +36,7 @@ function publicLmsLink(link) {
     externalSectionName: String(link.externalSectionName || ''),
     linkedAt: link.linkedAt,
     lastSync: publicLastSync(link.lastSync),
+    ownerConfirmationPending: !!link.ownerConfirmationPending,
   };
 }
 
@@ -114,6 +115,30 @@ async function setSectionLmsLink(
   return result.matchedCount === 1 ? publicLmsLink(link) : null;
 }
 
+// The section changed owner since it was linked (course-section
+// transferSectionOwner). Until its new owner confirms the link, GRASP does not
+// sync its roster or push assignments through it.
+function isLinkAwaitingOwner(link) {
+  return !!link?.ownerConfirmationPending;
+}
+
+/** The new owner keeps the link. Returns whether the section has one. */
+async function confirmSectionLmsLink(courseId, sectionId) {
+  const db = await databaseService.connect();
+  const result = await db.collection('grasp_course_section').updateOne(
+    {
+      courseId: toObjectId(courseId),
+      sectionId: String(sectionId),
+      lmsLink: { $exists: true },
+    },
+    {
+      $unset: { 'lmsLink.ownerConfirmationPending': '' },
+      $set: { updatedAt: new Date() },
+    }
+  );
+  return result.matchedCount === 1;
+}
+
 async function removeSectionLmsLink(courseId, sectionId) {
   const db = await databaseService.connect();
   const result = await db.collection('grasp_course_section').updateOne(
@@ -132,4 +157,6 @@ module.exports = {
   setCanvasSectionLink,
   setMoodleSectionLink,
   removeSectionLmsLink,
+  confirmSectionLmsLink,
+  isLinkAwaitingOwner,
 };

@@ -15,7 +15,7 @@ const {
 } = require('../services/course');
 
 const { createUserCourse, getUserCourses, setUserCourseOrder, isUserInCourse, getCourseUsers, MEMBERSHIP_SOURCES } = require('../services/user-course');
-const { upsertCourseSection, getCourseSections, upsertUserCourseSection, getUserCourseSections, getSectionStudents, getSectionsByOwner, getSectionsForViewer } = require('../services/course-section');
+const { upsertCourseSection, transferSectionOwner, getCourseSections, upsertUserCourseSection, getUserCourseSections, getSectionStudents, getSectionsByOwner, getSectionsForViewer } = require('../services/course-section');
 const materialService = require('../services/material');
 const questionService = require('../services/question');
 const { isFaculty, canUseEnrollmentCode } = require('../utils/auth');
@@ -615,8 +615,9 @@ const addSectionsToCourseHandler = async (req, res) => {
     if (!course) {
       return res.status(404).json({ error: "Course not found" });
     }
-    // Any faculty member of the course may add sections; the new section is
-    // recorded with this user as its owner (see upsertCourseSection below).
+    // Any faculty member of the course may add sections. A new section (or a
+    // legacy one with no owner) is recorded with this user as its owner; one
+    // that already has an owner keeps it (see upsertCourseSection).
     const userId = req.user._id || req.user.id;
     if (!(await isUserInCourse(userId, courseId))) {
       return res.status(403).json({ error: "You must be a member of this course to add sections" });
@@ -630,6 +631,29 @@ const addSectionsToCourseHandler = async (req, res) => {
       return res.status(400).json({ error: `Selected sections belong to a different course (${baseCode}). Expected ${course.courseCode}.` });
     }
 
+    // Sections another instructor already owns. The requester takes one over
+    // only when the UBC Academic API lists them as teaching it; otherwise the
+    // whole request is refused before anything is written (issue #187).
+    const ownedByOthers = await sectionsOwnedByOthers(courseId, resolved.sections, userId);
+    let takeovers = [];
+    if (ownedByOthers.length > 0) {
+      const taught = await sectionIdsTaughtBy(req.user, academicPeriod);
+      if (!taught) {
+        return res.status(502).json({
+          error: "The UBC Academic API could not confirm which sections you teach. Please try again.",
+        });
+      }
+      const refused = ownedByOthers.filter((s) => !taught.has(String(s.courseSectionId)));
+      if (refused.length > 0) {
+        const labels = refused.map((s) => s.sectionNumber || s.courseSectionId);
+        return res.status(409).json({
+          error: `${labels.length === 1 ? 'Section' : 'Sections'} ${labels.join(', ')} already ${labels.length === 1 ? 'belongs' : 'belong'} to another instructor in this course. You can take over a section only when the UBC Academic API lists you as teaching it; otherwise ask its owner or the course owner.`,
+          sections: refused.map((s) => String(s.courseSectionId)),
+        });
+      }
+      takeovers = ownedByOthers;
+    }
+
     for (const s of resolved.sections) {
       try {
         await upsertCourseSection(courseId, {
@@ -641,6 +665,17 @@ const addSectionsToCourseHandler = async (req, res) => {
         });
       } catch (sectionError) {
         console.error("Error creating section:", sectionError);
+      }
+    }
+
+    const takenOver = [];
+    for (const s of takeovers) {
+      try {
+        if (await transferSectionOwner(courseId, s.courseSectionId, userId)) {
+          takenOver.push(String(s.courseSectionId));
+        }
+      } catch (transferError) {
+        console.error("Error taking over section:", transferError);
       }
     }
 
@@ -658,12 +693,43 @@ const addSectionsToCourseHandler = async (req, res) => {
       success: true,
       message: "Sections successfully added.",
       syncResult,
+      takenOver,
     });
   } catch (error) {
     console.error("Error adding sections:", error);
     res.status(500).json({ error: "Failed to add sections" });
   }
 };
+
+/**
+ * The resolved Academic API sections that already exist in the course with an
+ * owner other than userId. A section with no owner is not anyone's yet.
+ */
+async function sectionsOwnedByOthers(courseId, resolvedSections, userId) {
+  const existing = new Map(
+    (await getCourseSections(courseId)).map((section) => [String(section.sectionId), section])
+  );
+  return resolvedSections.filter((s) => {
+    const section = existing.get(String(s.courseSectionId));
+    return !!section?.owner && String(section.owner) !== String(userId);
+  });
+}
+
+/**
+ * Ids of the sections the UBC Academic API lists the user as teaching in an
+ * academic period, as a Set. The PUID comes from the session. Returns null when
+ * the API cannot answer, so the caller refuses rather than guesses.
+ */
+async function sectionIdsTaughtBy(user, academicPeriod) {
+  if (!user?.puid) return new Set();
+  try {
+    const sections = await ubcApiService.getInstructorSections(user.puid, academicPeriod);
+    return new Set((sections || []).map((section) => String(section.key)));
+  } catch (error) {
+    console.error("Error checking the sections an instructor teaches:", error);
+    return null;
+  }
+}
 
 const isCanvasLinked = (section) => section?.lmsLink?.provider === 'canvas';
 

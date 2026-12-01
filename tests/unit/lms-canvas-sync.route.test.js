@@ -214,6 +214,18 @@ describe('POST /api/lms/canvas/.../sync-students', () => {
     expect(syncSectionRoster).not.toHaveBeenCalled();
   });
 
+  it('409s, reading nothing, a section whose new owner has not confirmed its link (issue #187)', async () => {
+    getSectionsOwnedByUser.mockResolvedValue([canvasSection({ ownerConfirmationPending: true })]);
+    const integration = createIntegration();
+
+    const response = await request(buildApp(integration)).post(SYNC_URL).send({});
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/changed owner/);
+    expect(integration.canvasApi.getAll).not.toHaveBeenCalled();
+    expect(syncSectionRoster).not.toHaveBeenCalled();
+  });
+
   it('409s a Moodle-linked section', async () => {
     getSectionsOwnedByUser.mockResolvedValue([canvasSection({ provider: 'moodle' })]);
 

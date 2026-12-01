@@ -220,6 +220,14 @@ describe("sectionSyncMode", () => {
     expect(sectionSyncMode(canvasLinked, { ...connected, connected: false })).toBe("none");
   });
 
+  it("offers no sync until a section's new owner keeps or removes its Canvas link (issue #187)", () => {
+    const awaitingOwner = {
+      sectionId: "101",
+      lmsLink: { provider: "canvas", ownerConfirmationPending: true },
+    };
+    expect(sectionSyncMode(awaitingOwner, connected)).toBe("none");
+  });
+
   it("falls back to the Academic API only when Canvas is not configured on this deployment", () => {
     expect(sectionSyncMode(canvasLinked, { ...connected, enabled: false, connected: false })).toBe(
       "academic"

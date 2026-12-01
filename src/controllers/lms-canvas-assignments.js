@@ -9,6 +9,7 @@ const quizService = require('../services/quiz');
 const quizScheduleService = require('../services/quiz-schedule');
 const quizLmsAssignmentService = require('../services/quiz-lms-assignment');
 const { getSectionsOwnedByUser } = require('../services/course-section');
+const { isLinkAwaitingOwner } = require('../services/lms-section-link');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { currentLmsInstance } = require('../lms/instance');
 const { canvasApiErrorResponse } = require('../lms/canvas-errors');
@@ -45,11 +46,14 @@ function parseSectionIds(body) {
   return [...new Set(ids.map((id) => id.trim()))];
 }
 
-// A section is usable only when its link points at this deployment's Canvas.
+// A section is usable only when its link points at this deployment's Canvas
+// and its current owner has confirmed it.
 function canvasLinkOf(section, instance) {
   const link = section?.lmsLink;
   if (link?.provider !== CANVAS_PROVIDER) return null;
   if (link.instance && link.instance !== instance) return null;
+  // The section changed owner and its new owner has not confirmed the link.
+  if (isLinkAwaitingOwner(link)) return null;
   return link;
 }
 
