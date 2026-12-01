@@ -162,7 +162,8 @@ export default function QuestionGeneration() {
 
   // Generation state
   const [generating, setGenerating] = useState(false);
-  const [generationMessage, setGenerationMessage] = useState("");
+  // { completed, total } questions while a run is going.
+  const [generationProgress, setGenerationProgress] = useState(null);
   const [generationError, setGenerationError] = useState(null);
 
   // Step 3 state
@@ -263,18 +264,13 @@ export default function QuestionGeneration() {
       (sum, g) => sum + g.items.reduce((s, item) => s + (item.count || 1), 0),
       0
     );
-    setGenerationMessage(
-      `Generating questions — 0 of ${totalExpected} (includes automatic quality review and fixes)`
-    );
+    setGenerationProgress({ completed: 0, total: totalExpected });
 
     try {
       const { questions, failures } = await generateQuestions(
         selectedCourse,
         objectiveGroups,
-        ({ generated, total }) =>
-          setGenerationMessage(
-            `Generating questions — ${generated} of ${total} (includes automatic quality review and fixes)`
-          ),
+        ({ generated, total }) => setGenerationProgress({ completed: generated, total }),
         { mcOptionCount }
       );
 
@@ -469,7 +465,7 @@ export default function QuestionGeneration() {
           questionGroups={questionGroups}
           setQuestionGroups={setQuestionGroups}
           generating={generating}
-          generationMessage={generationMessage}
+          generationProgress={generationProgress}
           generationError={generationError}
           onRegenerateAll={() => {
             setQuestionGroups([]);

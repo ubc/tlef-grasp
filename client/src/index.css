@@ -84,6 +84,22 @@
   animation: toast-in 0.3s ease-out;
 }
 
+/* Indeterminate progress (components/ui/progress.jsx): a segment sliding
+   across the track while the length of the work is unknown. Used only under
+   motion-safe:, so reduced-motion users get a static partial bar instead. */
+@keyframes progress-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@utility animate-progress-indeterminate {
+  animation: progress-indeterminate 1.4s ease-in-out infinite;
+}
+
 body {
   font-family: var(--font-sans);
   font-optical-sizing: auto;

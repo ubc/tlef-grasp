@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ProgressBar } from "../../components/ui/progress";
 import Modal from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { LoadingRow } from "../../components/ui/states";
@@ -397,11 +398,12 @@ export default function ImportQuestionsModal({ courseId, onClose, onBack, onImpo
               <i className="fas fa-spinner fa-spin mr-2 text-primary" aria-hidden="true" />
               {describeImportProgress(progress)}
             </p>
-            <progress
+            <ProgressBar
+              label="Canvas quizzes imported so far"
               value={progress.index - 1}
               max={progress.total}
-              aria-label="Canvas quizzes imported so far"
-              className="mt-3 h-2 w-full accent-primary"
+              valueText={`${progress.index - 1} of ${progress.total} quizzes imported`}
+              className="mt-3"
             />
             <p className="mt-2 text-xs text-muted">
               Images are downloaded from Canvas as each quiz is imported, so this can take a

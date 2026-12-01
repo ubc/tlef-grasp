@@ -26,6 +26,7 @@ import { useTaAccess } from "../hooks/useTaAccess";
 import {
   filterSupportedDocuments,
   getUploadValidationMessage,
+  toUploadItems,
 } from "../lib/materials";
 import { useToast } from "../components/ui/Toast";
 import { LoadingState, EmptyState } from "../components/ui/states";
@@ -153,7 +154,9 @@ export default function CourseMaterials() {
       if (uploaded > 0) {
         showToast(`${uploaded} file(s) uploaded successfully`, "success");
       }
-      setShowUpload(false);
+      // Like the Canvas import: stays open when a file failed, so the reason
+      // is visible next to it.
+      if (errors.length === 0) setShowUpload(false);
     },
   });
 
@@ -242,7 +245,8 @@ export default function CourseMaterials() {
 
   /* ------------------------------- Handlers ------------------------------ */
 
-  const handleFiles = (rawFiles, expectedType = null) => {
+  // `progress` is the upload panel's batch tracker (useBatchProgress).
+  const handleFiles = (rawFiles, progress, expectedType = null) => {
     const { validFiles, hasInvalid } = filterSupportedDocuments(
       Array.from(rawFiles),
       expectedType
@@ -258,7 +262,9 @@ export default function CourseMaterials() {
       );
       return;
     }
-    uploadMutation.mutate(validFiles);
+    const items = toUploadItems(validFiles);
+    progress.begin(items);
+    uploadMutation.mutate({ items, onProgress: progress.update });
   };
 
   const handleModalSubmit = ({ title, content }) => {

@@ -1,5 +1,8 @@
 import { useId, useMemo, useState } from "react";
 import Modal from "../../components/ui/Modal";
+import { ItemProgress, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
+import { useBatchProgress } from "../../hooks/useBatchProgress";
+import { ITEM_STATUS } from "../../lib/progress";
 import { LoadingRow } from "../../components/ui/states";
 import { useCanvasCourseFiles } from "../../hooks/useCanvasMaterialImport";
 import {
@@ -21,11 +24,8 @@ const btnSecondary =
 const btnPrimary =
   "rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:opacity-60";
 
-const STATUS_ICONS = {
-  importing: "fa-spinner fa-spin text-primary",
-  imported: "fa-check-circle text-green-600",
-  failed: "fa-exclamation-circle text-danger",
-};
+// How this picker names the shared item statuses to screen readers.
+const STATUS_LABELS = { processing: "Importing", done: "Imported" };
 
 // Picker for importing Canvas course files into Course Materials (issue #141).
 // Mount it only while open: the selection and per-file progress live here.
@@ -33,10 +33,8 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
   const [canvasCourseId, setCanvasCourseId] = useState(courses[0]?.id || "");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(() => new Set());
-  // { [fileId]: { status: "importing" | "imported" | "failed", message? } }
-  const [progress, setProgress] = useState({});
-  // How many files the running import was started with.
-  const [batchSize, setBatchSize] = useState(0);
+  // Per-file import status, kept for the latest run.
+  const progress = useBatchProgress();
   const courseFieldId = useId();
   const searchFieldId = useId();
 
@@ -73,17 +71,16 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
   const changeCourse = (id) => {
     setCanvasCourseId(id);
     setSelected(new Set());
-    setProgress({});
+    progress.reset();
     setSearch("");
   };
 
   const startImport = () => {
-    setProgress({});
-    setBatchSize(chosen.length);
-    onImport(canvasCourseId, chosen, (fileId, status, message) => {
-      setProgress((current) => ({ ...current, [fileId]: { status, message } }));
+    progress.begin(chosen);
+    onImport(canvasCourseId, chosen, (fileId, update) => {
+      progress.update(fileId, update);
       // A file that made it in needs no second try; a failed one stays picked.
-      if (status === "imported") {
+      if (update.status === ITEM_STATUS.DONE) {
         setSelected((current) => {
           const next = new Set(current);
           next.delete(fileId);
@@ -93,7 +90,7 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
     });
   };
 
-  const done = Object.values(progress).filter((entry) => entry.status !== "importing").length;
+  const { position, total, finished } = progress.summary;
 
   return (
     <Modal
@@ -104,11 +101,9 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
       footer={
         <>
           <span className="mr-auto self-center text-sm text-muted" aria-live="polite">
-            {importing
-              ? `Importing ${Math.min(done + 1, batchSize)} of ${batchSize}. This can take a minute per file.`
-              : chosen.length > 0
-                ? `${pluralize(chosen.length, "file")} selected`
-                : ""}
+            {!importing && chosen.length > 0
+              ? `${pluralize(chosen.length, "file")} selected`
+              : ""}
           </span>
           <button type="button" onClick={onClose} disabled={importing} className={btnSecondary}>
             Close
@@ -129,6 +124,16 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
       }
     >
       <div className="space-y-4">
+        {importing && total > 0 && (
+          <RunProgress
+            active
+            label={`Importing file ${position} of ${total}`}
+            completed={finished}
+            total={total}
+            unit="done"
+            hint="Each file is read and indexed before the next one starts. This can take a minute per file."
+          />
+        )}
         {courses.length > 1 ? (
           <div>
             <label htmlFor={courseFieldId} className="mb-1 block text-sm font-semibold text-ink">
@@ -215,8 +220,8 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
                 {visibleFiles.map((file) => {
                   const selectable = canvasFileSelectable(file);
                   const meta = getMaterialTypeMeta(file.mimeType);
-                  const state = progress[file.id];
-                  const note = state?.status === "failed" ? state.message : canvasFileNote(file, maxFileBytes);
+                  const state = progress.stateOf(file.id);
+                  const note = state?.status === ITEM_STATUS.FAILED ? state.message : canvasFileNote(file, maxFileBytes);
                   return (
                     <li key={file.id}>
                       <label
@@ -250,23 +255,18 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
                               .filter(Boolean)
                               .join(" · ")}
                           </span>
+                          <ItemProgress name={file.name} state={state} processingText="Importing" />
                           {note && (
                             <span
                               className={`mt-0.5 block text-xs ${
-                                state?.status === "failed" ? "text-danger" : "text-muted"
+                                state?.status === ITEM_STATUS.FAILED ? "text-danger" : "text-muted"
                               }`}
                             >
                               {note}
                             </span>
                           )}
                         </span>
-                        {state && (
-                          <i
-                            className={`fas ${STATUS_ICONS[state.status]} mt-1 shrink-0`}
-                            role="img"
-                            aria-label={state.status}
-                          />
-                        )}
+                        <ItemStatusIcon status={state?.status} labels={STATUS_LABELS} className="mt-1" />
                       </label>
                     </li>
                   );

@@ -47,11 +47,23 @@ async function addToExistingObjective(objective, granularObjectives, sourceMater
   return { objective: result.objective, granulars: result.granularObjectives, materialIds };
 }
 
+// The two stages of a run, as reported to onProgress.
+export const OBJECTIVE_RUN_PHASE = Object.freeze({
+  // One LLM call over the selected materials: no measurable progress.
+  GENERATING: "generating",
+  // One save per returned objective: counted.
+  SAVING: "saving",
+});
+
 /**
  * Generate objectives from the given materials and save each one.
  *
  * @param {{ course: object, materialIds: string[], materialTitles: object,
- *           userObjectives: string[] }} run the inputs of a single generation
+ *           userObjectives: string[],
+ *           onProgress?: (progress: { phase: string, completed?: number,
+ *                                     total?: number }) => void }} run
+ *   the inputs of a single generation. `onProgress` hears the generating
+ *   phase start, then each save as it finishes.
  * @returns {Promise<{ saved: Array, failed: Array }>} `saved` entries carry the
  *   shape appendObjectiveGroups consumes; `failed` names the objectives whose
  *   save was rejected, so the caller can report them.
@@ -63,7 +75,9 @@ export async function generateAndSaveObjectives({
   materialIds,
   materialTitles,
   userObjectives,
+  onProgress,
 }) {
+  onProgress?.({ phase: OBJECTIVE_RUN_PHASE.GENERATING });
   const data = await api.post("/api/rag-llm/generate-learning-objectives", {
     courseId: course.id,
     courseName: course.name,
@@ -79,6 +93,14 @@ export async function generateAndSaveObjectives({
   // saved is returned and lands on the page, what did not is named back.
   const saved = [];
   const failed = [];
+  const total = data.objectives.length;
+  const reportSaved = () =>
+    onProgress?.({
+      phase: OBJECTIVE_RUN_PHASE.SAVING,
+      completed: saved.length + failed.length,
+      total,
+    });
+  reportSaved();
   for (const objective of data.objectives) {
     // The materials this objective was generated from. A reply without them
     // (an older server) links it to every selected material, as before.
@@ -100,6 +122,7 @@ export async function generateAndSaveObjectives({
       console.error(`Error saving objective "${objective.name}":`, error);
       failed.push({ name: objective.name, error });
     }
+    reportSaved();
   }
 
   return { saved, failed };

@@ -116,3 +116,39 @@ describe('generateAndSaveObjectives with a repeated objective name', () => {
     expect(mockPut).not.toHaveBeenCalled();
   });
 });
+
+describe('generateAndSaveObjectives progress', () => {
+  it('reports the generating phase, then a count as each objective is saved', async () => {
+    mockPost.mockReset();
+    mockPost.mockImplementation(async (url, body) => {
+      if (url === '/api/rag-llm/generate-learning-objectives') {
+        return {
+          success: true,
+          objectives: [
+            { name: 'First', granularObjectives: [granular], sourceMaterialIds: ['m-1'] },
+            { name: 'Second', granularObjectives: [granular], sourceMaterialIds: ['m-1'] },
+          ],
+        };
+      }
+      if (body.name === 'Second') return { success: false, error: 'rejected' };
+      return { success: true, objective: { _id: body.name }, granularObjectives: [] };
+    });
+
+    const seen = [];
+    await generateAndSaveObjectives({
+      course,
+      materialIds: ['m-1'],
+      materialTitles: {},
+      userObjectives: [],
+      onProgress: (progress) => seen.push(progress),
+    });
+
+    // A failed save still moves the count on: it is finished, just not saved.
+    expect(seen).toEqual([
+      { phase: 'generating' },
+      { phase: 'saving', completed: 0, total: 2 },
+      { phase: 'saving', completed: 1, total: 2 },
+      { phase: 'saving', completed: 2, total: 2 },
+    ]);
+  });
+});

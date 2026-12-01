@@ -6,7 +6,8 @@ import { isCanvasImportMaterial } from "../../lib/materials";
 import { MAX_MATERIALS_PER_OBJECTIVE } from "../../lib/constants";
 import Modal from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
-import { generateAndSaveObjectives } from "./objectiveGeneration";
+import { OBJECTIVE_RUN_PHASE, generateAndSaveObjectives } from "./objectiveGeneration";
+import { RunProgress } from "../../components/ui/progress";
 import { existingObjectiveCoverage } from "./existingObjectiveCoverage";
 
 function getMaterialTypeLabel(fileType) {
@@ -42,6 +43,8 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
   const [selectedMaterialIds, setSelectedMaterialIds] = useState([]);
   const [generating, setGenerating] = useState(false);
   const [generationMessage, setGenerationMessage] = useState("");
+  // { phase, completed?, total? } while a run is going.
+  const [runProgress, setRunProgress] = useState(null);
 
   const { materials: courseMaterials, isPending: materialsPending } = useCourseMaterials(
     course?.id
@@ -121,6 +124,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
         materialIds: selectedMaterialIds,
         materialTitles,
         userObjectives,
+        onProgress: setRunProgress,
       });
 
       failed.forEach(({ name, error }) =>
@@ -161,6 +165,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
       showToast(message, "error");
     } finally {
       setGenerating(false);
+      setRunProgress(null);
     }
   };
 
@@ -421,19 +426,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
 
       {/* Generation status */}
       </fieldset>
-      {generating && (
-        <div role="status" className="mt-5 rounded-lg border border-sky-200 bg-sky-50 p-4">
-          <div className="flex items-center gap-3 text-sky-900">
-            <i className="fas fa-spinner fa-spin text-sky-600" />
-            <div>
-              <span className="font-medium">Generating learning objectives...</span>
-              <p className="mt-0.5 text-sm text-sky-800">
-                They will open for editing as soon as they are ready.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {generating && <ObjectiveRunProgress progress={runProgress} />}
 
       {generationMessage && !generating && (
         <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4" role="alert">
@@ -448,5 +441,30 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
         </div>
       )}
     </Modal>
+  );
+}
+
+// Generating is one AI call whose length cannot be measured, so it shows time
+// elapsed; saving what came back is counted.
+function ObjectiveRunProgress({ progress }) {
+  const saving = progress?.phase === OBJECTIVE_RUN_PHASE.SAVING;
+  // Keyed by phase so the clock restarts for saving: its time-left estimate
+  // must come from the pace of saves, not include the generating time.
+  return (
+    <RunProgress
+      key={saving ? "saving" : "generating"}
+      active
+      tone="info"
+      className="mt-5"
+      label={saving ? "Saving learning objectives" : "Generating learning objectives"}
+      completed={saving ? progress.completed : 0}
+      total={saving ? progress.total : undefined}
+      unit={saving ? "saved" : ""}
+      hint={
+        saving
+          ? "They will open for editing as soon as they are saved."
+          : "Reading the selected materials. They will open for editing as soon as they are ready."
+      }
+    />
   );
 }

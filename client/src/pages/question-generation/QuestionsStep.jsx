@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RunProgress } from "../../components/ui/progress";
 import { useToast } from "../../components/ui/Toast";
 import DeleteScopeModal from "../../components/DeleteScopeModal";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -9,7 +10,7 @@ export default function QuestionsStep({
   questionGroups,
   setQuestionGroups,
   generating,
-  generationMessage,
+  generationProgress,
   generationError,
   onRegenerateAll,
   onRetry,
@@ -77,9 +78,16 @@ export default function QuestionsStep({
 
   if (generating) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl bg-white py-20 text-center shadow-sm">
-        <i className="fas fa-spinner fa-spin mb-5 text-4xl text-primary" />
-        <p className="text-muted">{generationMessage}</p>
+      <div className="rounded-2xl bg-white px-6 py-16 shadow-sm">
+        <RunProgress
+          active
+          label="Generating questions"
+          completed={generationProgress?.completed ?? 0}
+          total={generationProgress?.total}
+          unit="questions"
+          hint="Includes automatic quality review and fixes. Questions arrive in batches, one learning objective at a time."
+          className="mx-auto max-w-xl"
+        />
       </div>
     );
   }
