@@ -34,12 +34,13 @@ const settingsService = require('../services/settings');
 const questionService = require('../services/question');
 const QuestionFactory = require('../models/questions/QuestionFactory');
 const { promptOf } = require('../utils/question-prompt');
+const { assertNoPromptLeakage } = require('../utils/prompt-leakage');
 const {
   buildExistingQuestionsContext,
   getGeneratedQuestionText,
   normalizeQuestionText,
 } = require('../utils/question-generation');
-const { DEFAULT_PROMPTS, QUESTION_TYPES, GENERATED_QUESTION_TYPES, QUESTION_REVIEW_PROMPT, QUESTION_REVIEW_MULTIPLE_ANSWER_NOTE, QUESTION_REVIEW_CALCULATION_NOTE, QUESTION_REVIEW_MATERIAL_NOTE, QUESTION_FIX_PROMPT, MAX_QUESTIONS_PER_OBJECTIVE } = require('../constants/app-constants');
+const { DEFAULT_PROMPTS, QUESTION_OUTPUT_RULES, QUESTION_TYPES, GENERATED_QUESTION_TYPES, QUESTION_REVIEW_PROMPT, QUESTION_REVIEW_MULTIPLE_ANSWER_NOTE, QUESTION_REVIEW_CALCULATION_NOTE, QUESTION_REVIEW_MATERIAL_NOTE, QUESTION_FIX_PROMPT, MAX_QUESTIONS_PER_OBJECTIVE } = require('../constants/app-constants');
 
 /**
  * Objective-generation context size that warrants a warning. Not a limit:
@@ -77,6 +78,14 @@ async function getReviewMaterial(learningObjectiveId, materialIds, ragContext) {
     console.warn('Could not load the full material for review; using the retrieved excerpts:', error.message);
   }
   return ragContext;
+}
+
+// Course material is untrusted input: an uploaded document can contain text
+// that reads like instructions. Fencing it lets the prompt say plainly that
+// whatever sits inside the tags is content to write about, not to obey.
+function fenceCourseMaterial(text) {
+  const body = String(text || '').trim();
+  return body ? `<course_material>\n${body}\n</course_material>` : '';
 }
 
 // Pricing per 1M tokens (input / output) for known models
@@ -619,7 +628,10 @@ const generateQuestionsWithRagHandler = async (req, res) => {
           .replace('{granularLearningObjectiveText}', () => granularLearningObjectiveText || '')
           .replace('{bloomLevel}', 'stated per question below')
           .replace('{questionType}', 'stated per question below')
-          .replace('{ragContext}', () => ragContext || '')
+          // Fenced here rather than in the template, so a replacement prompt
+          // from Settings gets the fence too; QUESTION_OUTPUT_RULES tells the
+          // model the fenced text is content, not instructions (issue #202).
+          .replace('{ragContext}', () => fenceCourseMaterial(ragContext))
           .replace('{typeSpecificInstructions}', () => allTypeInstructions);
         // Instructors can replace this prompt from Settings, and a replacement
         // that drops the placeholder would send no type rules at all — while
@@ -633,10 +645,19 @@ const generateQuestionsWithRagHandler = async (req, res) => {
         } else if (existingQuestionsContext) {
           filled = `${filled}\n\n${existingQuestionsContext}`;
         }
-        return filled;
+        // Last, and unconditionally: a replacement prompt cannot remove what
+        // keeps generation scaffolding out of what students see (issue #202).
+        return `${filled}\n\n${QUESTION_OUTPUT_RULES}`;
       };
 
       const sharedPrefix = buildSharedPrefix();
+
+      // What the question was written from. A phrase found here ("Bloom's
+      // taxonomy" in a pedagogy course) is subject matter, not leaked
+      // scaffolding, so the leakage check lets it through.
+      const leakageAllowedText = [courseName, learningObjectiveText, granularLearningObjectiveText, ragContext]
+        .filter(Boolean)
+        .join('\n');
 
       const slotSpecs = workItems.map((item, i) => ({
         index: i,
@@ -721,6 +742,7 @@ const generateQuestionsWithRagHandler = async (req, res) => {
             scrambleMultipleChoiceOptions(parsed);
             scrambleMultipleAnswerOptions(parsed);
             const questionData = model.validateAndNormalize(parsed);
+            assertNoPromptLeakage(questionData, { allowedText: leakageAllowedText });
 
             const normalizedQuestionText = normalizeQuestionText(
               getGeneratedQuestionText(questionData)
@@ -1193,7 +1215,10 @@ async function rateQuestions(questions, courseName, effort = null, ragContext = 
       bloomLevel: q.bloomLevel,
       learningObjective: q.learningObjectiveText,
       granularObjective: q.granularObjectiveText,
-      questionStem: questionStem
+      questionStem: questionStem,
+      // Student-facing, so review can check it for leaked scaffolding
+      // (issue #202) along with the stem and option feedback.
+      explanation: q.explanation || ''
     };
 
     if (base.questionType === 'multiple-choice' || base.questionType === 'multiple-answer') {
@@ -1230,7 +1255,7 @@ async function rateQuestions(questions, courseName, effort = null, ragContext = 
     + (hasCalculation ? QUESTION_REVIEW_CALCULATION_NOTE : '')
     // Review checks coverage only when it is handed the material the questions
     // came from; the standalone review route has none to give it.
-    + (ragContext && ragContext.trim() ? QUESTION_REVIEW_MATERIAL_NOTE.replace('{ragContext}', () => ragContext) : '');
+    + (ragContext && ragContext.trim() ? QUESTION_REVIEW_MATERIAL_NOTE.replace('{ragContext}', () => fenceCourseMaterial(ragContext)) : '');
 
   // Schema-constrained decoding guarantees the { ratings: [...] } shape.
   const { content: responseContent, usage } = await generationLimiter.run(() => generateStructured({
@@ -1328,7 +1353,7 @@ function scrambleMultipleAnswerOptions(questionData) {
 // failed attempt (validation never succeeds within maxRetries) resolves with
 // fixed: null so the caller can still account for the tokens spent and retry
 // in a later cycle rather than losing the question.
-async function attemptFix(questionData, rating, questionContext, maxRetries, effort = null) {
+async function attemptFix(questionData, rating, questionContext, maxRetries, effort = null, leakageAllowedText = '') {
   const questionType = questionData.questionType || questionData.type;
   const model = QuestionFactory.getModel(questionType);
   const questionExcerpt = firstWords(getGeneratedQuestionText(questionData), 12);
@@ -1366,6 +1391,7 @@ async function attemptFix(questionData, rating, questionContext, maxRetries, eff
       scrambleMultipleChoiceOptions(parsed);
       scrambleMultipleAnswerOptions(parsed);
       const fixed = model.validateAndNormalize(parsed);
+      assertNoPromptLeakage(fixed, { allowedText: leakageAllowedText });
       return { fixed, promptTokens: totalPromptTokens, completionTokens: totalCompletionTokens };
     } catch (error) {
       lastError = error;
@@ -1450,6 +1476,12 @@ async function reviewAndFixQuestions(
     fix: { promptTokens: fixPromptTokens, completionTokens: fixCompletionTokens },
   });
 
+  // Same allowance as generation: phrases the material or objective uses are
+  // subject matter, not leaked scaffolding.
+  const leakageAllowedText = [courseName, learningObjectiveText, granularLearningObjectiveText, ragContext]
+    .filter(Boolean)
+    .join('\n');
+
   const forReview = (q, i) => ({
     ...q,
     id: String(i),
@@ -1494,7 +1526,8 @@ async function reviewAndFixQuestions(
           issueByIndex.get(i),
           fixContexts[i],
           MAX_FIX_RETRIES,
-          effort
+          effort,
+          leakageAllowedText
         )
       )
     );
