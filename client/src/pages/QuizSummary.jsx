@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useStudentQuizResults } from "../hooks/useStudentQuizzes";
+import { CalmSpinner } from "../components/ui/progress";
 
 export default function QuizSummary() {
   const navigate = useNavigate();
@@ -34,7 +35,7 @@ export default function QuizSummary() {
   if (summaryQuery.isPending && quizId) {
     return (
       <div className="flex items-center justify-center p-24 text-muted">
-        <i className="fas fa-spinner fa-spin mr-3 text-2xl" />
+        <CalmSpinner size="lg" className="mr-3" />
         Loading quiz summary...
       </div>
     );

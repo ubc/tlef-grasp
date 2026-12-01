@@ -15,6 +15,7 @@ import {
   inputClass,
   continueBtnClass,
 } from "./shared";
+import { CalmSpinner } from "../../components/ui/progress";
 
 // Instructor course setup via the UBC course API:
 // Campus -> Academic Period -> the instructor's CWL-attached sections.
@@ -197,7 +198,7 @@ export default function SetupWizard() {
             </p>
           ) : sectionsLoading ? (
             <p className="px-1 py-2 text-sm text-muted">
-              <i className="fas fa-spinner fa-spin mr-2" /> Loading sections…
+              <CalmSpinner size="sm" className="mr-2" /> Loading sections…
             </p>
           ) : sections.length === 0 ? (
             <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-ink">
@@ -254,7 +255,7 @@ export default function SetupWizard() {
           >
             {createMutation.isPending ? (
               <>
-                <i className="fas fa-spinner fa-spin mr-2" /> Creating…
+                <CalmSpinner size="sm" tone="current" className="mr-2" /> Creating…
               </>
             ) : (
               "Create Course"

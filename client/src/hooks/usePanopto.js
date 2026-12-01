@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../lib/api";
 import { lmsRequest, parseLmsResponse } from "../lib/lmsApi";
+import { runOneAtATime } from "../lib/batchRunner";
 import { queryKeys } from "../lib/queryKeys";
 
 // Each instructor connects their own Panopto account (server: routes/panopto.js)
@@ -121,49 +122,36 @@ export function usePanoptoFolderSessions(courseId, folderId) {
 // Import the picked videos one at a time (each is indexed and outlined on the
 // server, like an upload). One failing does not stop the others, except when
 // the Panopto connection is gone: then every later one would fail the same way.
-// Resolves with { imported: [{ id, name }], errors: [{ id, name, message }] };
-// onProgress(sessionId, "importing" | "imported" | "failed", message) reports
-// each video as it goes.
+// Resolves with { imported: [{ id, name, material }], errors: [{ id, name, message }] };
+// onProgress(sessionId, { status, message? }) reports each video as it goes.
 export function useImportPanoptoSessions(courseId, options) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ sessions, onProgress }) => {
-      const imported = [];
-      const errors = [];
-      let disconnected = null;
-
-      for (const session of sessions) {
-        if (disconnected) {
-          errors.push({ id: session.id, name: session.name, message: disconnected });
-          onProgress?.(session.id, "failed", disconnected);
-          continue;
-        }
-        onProgress?.(session.id, "importing");
-        try {
+      const { succeeded, errors } = await runOneAtATime(sessions, {
+        onProgress,
+        fallbackMessage: "Import failed",
+        run: async (session) => {
           const data = await lmsRequest(
             `${materialsBase(courseId)}/sessions/${encodeURIComponent(session.id)}/import`,
             { method: "POST" }
           );
-          imported.push({ id: session.id, name: session.name, material: data?.material || null });
-          onProgress?.(session.id, "imported");
-        } catch (error) {
+          return { material: data?.material || null };
+        },
+        onError: (error) => {
           // Imported by someone else in the meantime: it is in the course,
           // which is what was asked for.
           if (error.body?.code === "already-imported") {
-            imported.push({ id: session.id, name: session.name, material: error.body?.material || null });
-            onProgress?.(session.id, "imported");
-            continue;
+            return { recovered: { material: error.body?.material || null } };
           }
-          const message = error.message || "Import failed";
           if (error.body?.connected === false) {
             markPanoptoDisconnected(queryClient, error);
-            disconnected = message;
+            return { halt: true };
           }
-          errors.push({ id: session.id, name: session.name, message });
-          onProgress?.(session.id, "failed", message);
-        }
-      }
-      return { imported, errors };
+          return undefined;
+        },
+      });
+      return { imported: succeeded, errors };
     },
     ...options,
     onSuccess: (data, variables, ...rest) => {

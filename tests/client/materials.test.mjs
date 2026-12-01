@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import {
   getMaterialTypeMeta,
   isCanvasImportMaterial,
+  toUploadItems,
 } from "../../client/src/lib/materials.js";
 import { getMaterialIcon } from "../../client/src/lib/utils.js";
 
@@ -29,5 +30,15 @@ describe("the From Canvas material", () => {
     // Other types are unchanged.
     expect(getMaterialTypeMeta("application/pdf").label).toBe("PDF");
     expect(getMaterialIcon("link").icon).toBe("fas fa-link");
+  });
+});
+
+describe("toUploadItems", () => {
+  it("gives two picks of the same file name distinct ids", () => {
+    const file = { name: "notes.pdf", size: 10, lastModified: 1 };
+    const items = toUploadItems([file, file]);
+    expect(items).toHaveLength(2);
+    expect(items[0].id).not.toBe(items[1].id);
+    expect(items[0]).toMatchObject({ name: "notes.pdf", size: 10, file });
   });
 });

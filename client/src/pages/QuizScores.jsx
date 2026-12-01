@@ -8,6 +8,7 @@ import ScoreBadge from "./quiz-scores/ScoreBadge";
 import StudentReviewModal from "./quiz-scores/StudentReviewModal";
 import GradeExportModal from "./quiz-scores/GradeExportModal";
 import { useCurrentUser } from "../hooks/useCurrentUser";
+import { CalmSpinner } from "../components/ui/progress";
 
 const ITEMS_PER_PAGE = 15;
 
@@ -185,7 +186,7 @@ export default function QuizScores() {
               {scoresPending && selectedQuizId ? (
                 <tr>
                   <td colSpan={colCount} className="py-12 text-center text-muted">
-                    <i className="fas fa-circle-notch fa-spin mb-2 text-2xl" />
+                    <CalmSpinner size="lg" className="mb-2" />
                     <p>Loading scores...</p>
                   </td>
                 </tr>

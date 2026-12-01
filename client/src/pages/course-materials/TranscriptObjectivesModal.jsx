@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import Modal, { ConfirmModal } from "../../components/ui/Modal";
 import AutoHeightTextarea from "../../components/AutoHeightTextarea";
 import { useToast } from "../../components/ui/Toast";
+import { CalmSpinner, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
+import { ITEM_STATUS } from "../../lib/progress";
 import { useInvalidateObjectives } from "../../hooks/useObjectives";
 import { api } from "../../lib/api";
 import { runPool } from "../../lib/async-pool";
@@ -52,6 +54,8 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
     Object.fromEntries(videos.map((video) => [video.sourceId, { status: "waiting" }]))
   );
   const [problems, setProblems] = useState([]);
+  // { completed, total } objectives while a save is going.
+  const [saveProgress, setSaveProgress] = useState(null);
   const [confirmClose, setConfirmClose] = useState(false);
   // Results that land after the modal closed are dropped.
   const mounted = useRef(true);
@@ -114,6 +118,9 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
   const unsavedCount = countObjectives(toSave.map(({ entry }) => entry.draft));
   const savedTotal = list.reduce((total, { entry }) => total + (entry.savedCount || 0), 0);
   const finished = started && !generating && !saving && unsavedCount === 0 && savedTotal > 0;
+  const videosRead = list.filter(
+    ({ entry }) => entry.status !== "waiting" && entry.status !== "generating"
+  ).length;
 
   const save = async () => {
     const found = toSave.flatMap(({ video, entry }) =>
@@ -126,6 +133,7 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
 
     let savedNow = 0;
     let failedNow = 0;
+    setSaveProgress({ completed: 0, total: unsavedCount });
     for (const { video, entry } of toSave) {
       setEntry(video.sourceId, { status: "saving", saveError: "" });
       const payloads = objectivePayloads(entry.draft, { courseId: course.id, materialId: video.sourceId });
@@ -142,6 +150,9 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
           left.push(entry.draft[index]);
           lastError = error?.message || "Not saved";
         }
+        if (mounted.current) {
+          setSaveProgress((current) => current && { ...current, completed: current.completed + 1 });
+        }
       }
       savedNow += saved;
       failedNow += left.length;
@@ -157,6 +168,7 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
       }));
     }
 
+    if (mounted.current) setSaveProgress(null);
     if (savedNow > 0) invalidateObjectives();
     if (failedNow > 0) {
       showToast(
@@ -214,11 +226,9 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
         {/* Keyed so React never reuses the clicked "Create" button, focus and
             all, as Discard. */}
         <span key="status" className="mr-auto self-center text-sm text-muted" aria-live="polite">
-          {generating
-            ? "Reading the transcripts. This can take a minute per video."
-            : savedTotal > 0
-              ? `${pluralize(savedTotal, "learning objective")} saved so far.`
-              : ""}
+          {!generating && !saving && savedTotal > 0
+            ? `${pluralize(savedTotal, "learning objective")} saved so far.`
+            : ""}
         </span>
         <button key="discard" type="button" onClick={requestClose} disabled={saving} className={btnSecondary}>
           {unsavedCount > 0 || generating ? "Discard" : "Close"}
@@ -232,7 +242,7 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
         >
           {saving ? (
             <>
-              <i className="fas fa-spinner fa-spin" aria-hidden="true" /> Saving...
+              <CalmSpinner size="sm" tone="current" /> Saving...
             </>
           ) : unsavedCount > 0 ? (
             `Save ${pluralize(unsavedCount, "objective")}`
@@ -270,6 +280,25 @@ export default function TranscriptObjectivesModal({ course, videos, askFirst = f
               Each video gets its own objectives, linked to its transcript. Reword them, remove what you don't want,
               or add your own. Bloom levels and question counts can be changed later on the Question Generation page.
             </p>
+            {generating && (
+              <RunProgress
+                active
+                label="Reading transcripts"
+                completed={videosRead}
+                total={videos.length}
+                unit="videos read"
+                hint="Each transcript is read and its objectives written. This can take a minute per video."
+              />
+            )}
+            {saving && saveProgress && (
+              <RunProgress
+                active
+                label="Saving learning objectives"
+                completed={saveProgress.completed}
+                total={saveProgress.total}
+                unit="saved"
+              />
+            )}
             {problems.length > 0 && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                 <p className="font-semibold">Fix these before saving:</p>
@@ -342,7 +371,10 @@ function VideoSection({ video, entry, onRetry, onUpdateObjective, onRemoveObject
 
       {(entry.status === "waiting" || entry.status === "generating") && (
         <p className="flex items-center gap-2 text-sm text-muted">
-          <i className="fas fa-spinner fa-spin text-primary" aria-hidden="true" />
+          <ItemStatusIcon
+            status={entry.status === "waiting" ? ITEM_STATUS.QUEUED : ITEM_STATUS.PROCESSING}
+            labels={{ processing: "Reading transcript" }}
+          />
           {entry.status === "waiting" ? "Waiting for the videos ahead of it." : "Reading the transcript and writing objectives..."}
         </p>
       )}

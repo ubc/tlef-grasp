@@ -3,6 +3,7 @@ import { useAppStore } from "../../stores/appStore";
 import { useArchivedCourses } from "../../hooks/useCourses";
 import { UnarchiveCourseButton } from "../../components/course/CourseArchiveActions";
 import { StepIcon } from "./shared";
+import { CalmSpinner } from "../../components/ui/progress";
 
 // The owner's way back into a soft-deleted course. Archived courses are gone
 // from /api/courses/my and from the sidebar switcher, so this tab is the only
@@ -38,7 +39,7 @@ export default function ArchivedTab() {
 
       {isPending ? (
         <div className="flex items-center justify-center gap-3 py-8 text-muted">
-          <i className="fas fa-spinner fa-spin text-xl" />
+          <CalmSpinner />
           <span>Loading archived courses...</span>
         </div>
       ) : courses.length === 0 ? (

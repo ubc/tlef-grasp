@@ -7,6 +7,7 @@ import LoginTab from "./onboarding/LoginTab";
 import JoinTab from "./onboarding/JoinTab";
 import ArchivedTab from "./onboarding/ArchivedTab";
 import SetupWizard from "./onboarding/SetupWizard";
+import { CalmSpinner } from "../components/ui/progress";
 
 export default function Onboarding() {
   const navigate = useNavigate();
@@ -151,7 +152,7 @@ export default function Onboarding() {
           <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#4facfe] to-[#00f2fe]" />
           {activeTab === null ? (
             <div className="flex items-center justify-center gap-3 py-8 text-muted">
-              <i className="fas fa-spinner fa-spin text-xl" />
+              <CalmSpinner />
               <span>Loading...</span>
             </div>
           ) : activeTab === "login" ? (

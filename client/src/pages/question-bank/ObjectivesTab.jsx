@@ -12,6 +12,7 @@ import Modal from "../../components/ui/Modal";
 import DeleteObjectiveModal from "../../components/DeleteObjectiveModal";
 import SearchableSelect from "../../components/ui/SearchableSelect";
 import { useToast } from "../../components/ui/Toast";
+import { CalmSpinner } from "../../components/ui/progress";
 
 function GranularItem({ objective, granular, onUpdate, onDelete }) {
   const [editing, setEditing] = useState(false);
@@ -285,7 +286,7 @@ export default function ObjectivesTab({ courseId, isFaculty, materialFilter, onM
       {/* Content */}
       {isPending ? (
         <div className="py-12 text-center text-muted">
-          <i className="fas fa-spinner fa-spin mb-3 text-2xl" />
+          <CalmSpinner size="lg" className="mb-3" />
           <p>Loading learning objectives...</p>
         </div>
       ) : isError ? (

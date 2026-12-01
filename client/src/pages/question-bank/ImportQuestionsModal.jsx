@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { RunProgress } from "../../components/ui/progress";
 import Modal from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { LoadingRow } from "../../components/ui/states";
@@ -378,9 +379,7 @@ export default function ImportQuestionsModal({ courseId, onClose, onBack, onImpo
         </div>
 
         {canvasPhase === "reading" && (
-          <div role="status">
-            <LoadingRow label="Reading the Canvas export..." />
-          </div>
+          <LoadingRow label="Reading the Canvas export..." />
         )}
 
         {canvasPhase === "review" && canvasPreview && (
@@ -392,22 +391,14 @@ export default function ImportQuestionsModal({ courseId, onClose, onBack, onImpo
         )}
 
         {importing && progress && (
-          <div className="rounded-xl border border-gray-200 p-4">
-            <p role="status" aria-live="polite" className="text-sm font-medium text-ink">
-              <i className="fas fa-spinner fa-spin mr-2 text-primary" aria-hidden="true" />
-              {describeImportProgress(progress)}
-            </p>
-            <progress
-              value={progress.index - 1}
-              max={progress.total}
-              aria-label="Canvas quizzes imported so far"
-              className="mt-3 h-2 w-full accent-primary"
-            />
-            <p className="mt-2 text-xs text-muted">
-              Images are downloaded from Canvas as each quiz is imported, so this can take a
-              minute per quiz. Keep this window open.
-            </p>
-          </div>
+          <RunProgress
+            active
+            label={describeImportProgress(progress)}
+            completed={progress.index - 1}
+            total={progress.total}
+            unit="done"
+            hint="Images are downloaded from Canvas as each quiz is imported, so this can take a minute per quiz. Keep this window open."
+          />
         )}
 
         {canvasPhase === "result" && canvasResult && <CanvasImportResult result={canvasResult} />}

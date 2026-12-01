@@ -23,6 +23,7 @@ import { useQuestionBankData } from "./useQuestionBankData";
 import QuestionEditModal from "./QuestionEditModal";
 import AddQuestionWizard from "./AddQuestionWizard";
 import { downloadQuestionsExport } from "../../lib/exports";
+import { CalmSpinner } from "../../components/ui/progress";
 
 // Question export is hidden while parts of the exported payload are still
 // unfinished. Flip back to true (and re-enable the e2e export spec) once the
@@ -865,7 +866,7 @@ export default function QuestionsTab({ courseId, isFaculty }) {
                     colSpan={isFaculty ? 6 : 5}
                     className="py-12 text-center text-muted"
                   >
-                    <i className="fas fa-spinner fa-spin mb-2 text-2xl" />
+                    <CalmSpinner size="lg" className="mb-2" />
                     <p>Loading questions...</p>
                   </td>
                 </tr>

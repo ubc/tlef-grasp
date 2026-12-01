@@ -4,6 +4,7 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { api } from "../lib/api";
 import { queryKeys } from "../lib/queryKeys";
 import { useToast } from "../components/ui/Toast";
+import { CalmSpinner } from "../components/ui/progress";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-ink outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -60,7 +61,7 @@ export default function Profile() {
   if (isLoading || !user) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-muted">
-        <i className="fas fa-spinner fa-spin mr-3 text-xl text-primary" />
+        <CalmSpinner className="mr-3" />
         Loading profile...
       </div>
     );
@@ -130,7 +131,7 @@ export default function Profile() {
             >
               {updateMutation.isPending ? (
                 <>
-                  <i className="fas fa-spinner fa-spin" /> Saving...
+                  <CalmSpinner size="sm" tone="current" /> Saving...
                 </>
               ) : (
                 <>

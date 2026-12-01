@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useSelectedCourseId } from "../stores/appStore";
 import { useMyQuizQuestionFlags } from "../hooks/useQuizQuestionFlags";
 import { formatDateTime } from "../lib/format";
+import { CalmSpinner } from "../components/ui/progress";
 
 const STATUS_STYLE = {
   pending: "bg-warning/15 text-warning",
@@ -62,7 +63,7 @@ export default function MyQuestionFlags() {
 function EmptyState({ text, loading = false }) {
   return (
     <div className="rounded-2xl bg-white py-16 text-center shadow-sm">
-      <i className={`fas ${loading ? "fa-circle-notch fa-spin" : "fa-flag"} mb-3 text-3xl text-gray-300`} />
+      {loading ? <CalmSpinner size="lg" className="mb-3" /> : <i className="fas fa-flag mb-3 text-3xl text-gray-300" aria-hidden="true" />}
       <p className="text-muted">{text}</p>
     </div>
   );

@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { discardImageFile } from "../lib/questionImages";
 import { useToast } from "./ui/Toast";
 import { useSelectedCourseId } from "../stores/appStore";
+import { CalmSpinner } from "./ui/progress";
 
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const ACCEPT_ATTR = ACCEPTED_TYPES.join(",");
@@ -30,7 +31,9 @@ export default function QuestionImageField({
   const selectedCourseId = useSelectedCourseId();
   const courseId = courseIdProp || selectedCourseId;
   const inputRef = useRef(null);
-  const [uploading, setUploading] = useState(false);
+  // { index, total, percent } while files are going up, else null.
+  const [upload, setUpload] = useState(null);
+  const uploading = upload !== null;
 
   const images = Array.isArray(value) ? value : value ? [value] : [];
 
@@ -44,10 +47,11 @@ export default function QuestionImageField({
       return;
     }
 
-    setUploading(true);
+    setUpload({ index: 0, total: files.length, percent: 0 });
     try {
       const uploaded = [];
-      for (const file of files) {
+      for (const [position, file] of files.entries()) {
+        setUpload({ index: position + 1, total: files.length, percent: 0 });
         if (!ACCEPTED_TYPES.includes(file.type)) {
           showToast(`${file.name}: unsupported type. Use PNG, JPEG, GIF, or WebP.`, "warning");
           continue;
@@ -60,7 +64,10 @@ export default function QuestionImageField({
         formData.append("image", file);
         formData.append("courseId", courseId);
         try {
-          const data = await api.post("/api/image/upload", formData);
+          const data = await api.upload("/api/image/upload", formData, {
+            onUploadProgress: ({ percent }) =>
+              setUpload((current) => current && { ...current, percent }),
+          });
           uploaded.push(data.image);
         } catch (error) {
           showToast(error.message || `Failed to upload ${file.name}`, "error");
@@ -77,7 +84,7 @@ export default function QuestionImageField({
         }
       }
     } finally {
-      setUploading(false);
+      setUpload(null);
     }
   };
 
@@ -100,8 +107,8 @@ export default function QuestionImageField({
       onClick={() => inputRef.current?.click()}
       className={className}
     >
-      <i className={uploading ? "fas fa-spinner fa-spin" : "fas fa-image"} />
-      {uploading ? "Uploading..." : text}
+      {uploading ? <CalmSpinner size="sm" tone="current" /> : <i className="fas fa-image" />}
+      {uploading ? describeImageUpload(upload) : text}
     </button>
   );
 
@@ -167,4 +174,9 @@ export default function QuestionImageField({
         )}
     </div>
   );
+}
+
+// "Uploading 40%", or "Uploading 2 of 3 · 40%" for several images.
+function describeImageUpload({ index, total, percent }) {
+  return total > 1 ? `Uploading ${index} of ${total} · ${percent}%` : `Uploading ${percent}%`;
 }

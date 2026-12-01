@@ -5,6 +5,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useReorderCourses, useSetCourseNickname } from "../../hooks/useCourses";
 import { periodLabel } from "../../lib/academicPeriod";
 import { StepIcon, continueBtnClass } from "./shared";
+import { CalmSpinner } from "../../components/ui/progress";
 
 const MAX_NICKNAME_LENGTH = 60;
 
@@ -126,7 +127,7 @@ export default function LoginTab({
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-3 py-8 text-muted">
-          <i className="fas fa-spinner fa-spin text-xl" />
+          <CalmSpinner />
           <span>Loading your courses...</span>
         </div>
       ) : orderedCourses.length > 0 ? (

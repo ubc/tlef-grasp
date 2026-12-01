@@ -8,6 +8,7 @@ import { useStudentQuizList } from "../hooks/useStudentQuizzes";
 import { useQuizCalendar } from "../hooks/useQuizzes";
 import { useMyAchievements } from "../hooks/useAchievements";
 import { useAppStore } from "../stores/appStore";
+import { CalmSpinner } from "../components/ui/progress";
 
 function NoCourseState({ greeting, dateLabel }) {
   return (
@@ -143,7 +144,7 @@ export default function StudentDashboard() {
   if (coursesQuery.isPending) {
     return (
       <div className="flex items-center justify-center p-20 text-muted">
-        <i className="fas fa-spinner fa-spin mr-3 text-xl" />
+        <CalmSpinner className="mr-3" />
         Loading...
       </div>
     );

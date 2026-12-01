@@ -8,6 +8,7 @@ import { getMaterialTypeMeta } from "../../lib/materials";
 import { useToast } from "../../components/ui/Toast";
 import DeliveryFormatToggle from "../../components/DeliveryFormatToggle";
 import ImportQuizPanel from "./ImportQuizPanel";
+import { CalmSpinner } from "../../components/ui/progress";
 
 const WIZARD_STEPS = [
   { number: 1, label: "Select Materials" },
@@ -193,7 +194,7 @@ export default function CreateQuizWizard({ courseId, onCreated }) {
           <div className="max-h-96 space-y-2 overflow-y-auto">
             {materialsPending ? (
               <div className="py-6 text-center text-muted">
-                <i className="fas fa-spinner fa-spin mr-2" /> Loading materials...
+                <CalmSpinner size="sm" className="mr-2" /> Loading materials...
               </div>
             ) : materials.length === 0 ? (
               <div className="py-6 text-center text-muted">
@@ -258,7 +259,7 @@ export default function CreateQuizWizard({ courseId, onCreated }) {
           <div className="max-h-96 space-y-2 overflow-y-auto">
             {objectivesPending ? (
               <div className="py-6 text-center text-muted">
-                <i className="fas fa-spinner fa-spin mr-2" /> Loading objectives...
+                <CalmSpinner size="sm" className="mr-2" /> Loading objectives...
               </div>
             ) : relevantObjectives.length === 0 ? (
               <div className="py-6 text-center text-muted">
@@ -377,7 +378,7 @@ export default function CreateQuizWizard({ courseId, onCreated }) {
                   <div className="text-sm text-muted">Matching Questions Found</div>
                   <div className="text-2xl font-bold text-ink">
                     {questionsPending ? (
-                      <i className="fas fa-spinner fa-spin text-base" />
+                      <CalmSpinner size="sm" />
                     ) : (
                       matchedQuestions.length
                     )}
@@ -426,7 +427,7 @@ export default function CreateQuizWizard({ courseId, onCreated }) {
             >
               {createMutation.isPending ? (
                 <>
-                  <i className="fas fa-spinner fa-spin" /> Creating...
+                  <CalmSpinner size="sm" tone="current" /> Creating...
                 </>
               ) : (
                 <>

@@ -9,6 +9,7 @@ import {
 } from "../hooks/useAdminPrompts";
 import { useToast } from "../components/ui/Toast";
 import { ConfirmModal } from "../components/ui/Modal";
+import { CalmSpinner } from "../components/ui/progress";
 
 const courseCount = (n) => `${n} course${n === 1 ? "" : "s"}`;
 
@@ -106,7 +107,7 @@ export default function Administration() {
                     disabled={isPending || stored === 0 || resetMutation.isPending}
                     className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-danger/40 bg-white px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/5 disabled:opacity-60"
                   >
-                    <i className={`fas ${resetting ? "fa-spinner fa-spin" : "fa-undo"}`} />
+                    {resetting ? <CalmSpinner size="sm" tone="current" /> : <i className="fas fa-undo" aria-hidden="true" />}
                     Reset in every course
                   </button>
                 </li>

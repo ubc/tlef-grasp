@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
 import Modal from "../../components/ui/Modal";
+import { ItemProgress, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
+import { useBatchProgress } from "../../hooks/useBatchProgress";
+import { formatFileSize } from "../../lib/format";
+import { ITEM_STATUS, describeBatchDone } from "../../lib/progress";
 import {
   MATERIAL_UPLOAD_TYPES,
   SUPPORTED_DOCUMENT_ACCEPT,
@@ -66,6 +70,9 @@ export default function UploadSection({
   const [dragOver, setDragOver] = useState(false);
   // "choose" shows the method tiles; "file" shows the drop zone.
   const [step, setStep] = useState("choose");
+  // Per-file progress of the latest upload; the page starts it (begin) and
+  // the upload reports into it (update).
+  const progress = useBatchProgress();
 
   const tiles = [
     ...METHOD_TILES,
@@ -75,7 +82,7 @@ export default function UploadSection({
 
   const handleFiles = (files) => {
     if (!files || files.length === 0) return;
-    onFiles(files, null);
+    onFiles(files, progress);
   };
 
   return (
@@ -143,10 +150,15 @@ export default function UploadSection({
             } ${uploading ? "pointer-events-none" : ""}`}
           >
             {uploading ? (
-              <div className="flex flex-col items-center gap-3">
-                <i className="fas fa-spinner fa-spin text-3xl text-primary" />
-                <p className="text-muted">Uploading and processing files...</p>
-              </div>
+              <RunProgress
+                active
+                label={`Uploading file ${progress.summary.position} of ${progress.summary.total}`}
+                completed={progress.summary.finished}
+                total={progress.summary.total}
+                unit="files done"
+                hint="Each file is read, its images described, and indexed before the next one starts. Large PDFs can take a few minutes."
+                className="text-left"
+              />
             ) : (
               <>
                 <i className="fas fa-cloud-upload-alt mb-3 text-4xl text-primary" />
@@ -173,6 +185,22 @@ export default function UploadSection({
             )}
           </div>
 
+          {progress.items.length > 0 && !uploading && (
+            <RunProgress
+              active={false}
+              finished
+              needsAttention={progress.summary.failed > 0}
+              label="Upload"
+              doneLabel={describeBatchDone(progress.summary, "file", "uploaded")}
+              completed={progress.summary.finished}
+              total={progress.summary.total}
+            />
+          )}
+
+          {progress.items.length > 0 && (
+            <UploadFileList items={progress.items} stateOf={progress.stateOf} />
+          )}
+
           <div className="flex items-center justify-center gap-6 text-sm text-muted">
             <span>Supported formats:</span>
             {SUPPORTED_FORMATS.map((format) => (
@@ -185,5 +213,41 @@ export default function UploadSection({
         </div>
       )}
     </Modal>
+  );
+}
+
+// One row per file in the current (or last) upload: its status, and while it
+// is in flight, its own bar for the stage it is in.
+function UploadFileList({ items, stateOf }) {
+  return (
+    <ul
+      aria-label="Files in this upload"
+      className="max-h-[40vh] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200"
+    >
+      {items.map((item) => {
+        const state = stateOf(item.id);
+        return (
+          <li key={item.id} className="flex items-start gap-3 px-3 py-2.5">
+            <ItemStatusIcon status={state?.status} className="mt-1" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium text-ink" title={item.name}>
+                {item.name}
+              </span>
+              <span className="block text-xs text-muted">
+                {item.size ? formatFileSize(item.size) : ""}
+              </span>
+              <ItemProgress
+                name={item.name}
+                state={state}
+                processingText="Reading text and describing images"
+              />
+              {state?.status === ITEM_STATUS.FAILED && state.message && (
+                <span className="mt-0.5 block text-xs text-warning">{state.message}</span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

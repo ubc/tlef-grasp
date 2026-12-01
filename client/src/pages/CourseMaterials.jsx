@@ -26,7 +26,9 @@ import { useTaAccess } from "../hooks/useTaAccess";
 import {
   filterSupportedDocuments,
   getUploadValidationMessage,
+  toUploadItems,
 } from "../lib/materials";
+import { COMPLETION_SETTLE_MS } from "../lib/progress";
 import { useToast } from "../components/ui/Toast";
 import { LoadingState, EmptyState } from "../components/ui/states";
 import UploadSection from "./course-materials/UploadSection";
@@ -145,6 +147,10 @@ export default function CourseMaterials() {
 
   /* ------------------------------ Mutations ------------------------------ */
 
+  // A run that finished cleanly closes its panel after a short pause, so the
+  // calm confirmation is seen rather than snatched away.
+  const afterSettle = (close) => setTimeout(close, COMPLETION_SETTLE_MS);
+
   const uploadMutation = useUploadMaterials(courseId, {
     onSuccess: ({ uploaded, errors }) => {
       errors.forEach((error) =>
@@ -153,7 +159,9 @@ export default function CourseMaterials() {
       if (uploaded > 0) {
         showToast(`${uploaded} file(s) uploaded successfully`, "success");
       }
-      setShowUpload(false);
+      // Like the Canvas import: stays open when a file failed, so the reason
+      // is visible next to it.
+      if (errors.length === 0) afterSettle(() => setShowUpload(false));
     },
   });
 
@@ -163,7 +171,7 @@ export default function CourseMaterials() {
     onSuccess: (result) => {
       const { message, type } = describeCanvasImportResult(result);
       showToast(message, type);
-      if (result.errors.length === 0) setModal(null);
+      if (result.errors.length === 0) afterSettle(() => setModal(null));
     },
     onError: (error) =>
       showToast(error.message || "Error importing from Canvas. Please try again.", "error"),
@@ -182,7 +190,7 @@ export default function CourseMaterials() {
       ];
       if (result.errors.length === 0) {
         setObjectiveOffer([]);
-        offerObjectives(videos);
+        afterSettle(() => offerObjectives(videos));
       } else {
         setObjectiveOffer(videos);
       }
@@ -242,7 +250,8 @@ export default function CourseMaterials() {
 
   /* ------------------------------- Handlers ------------------------------ */
 
-  const handleFiles = (rawFiles, expectedType = null) => {
+  // `progress` is the upload panel's batch tracker (useBatchProgress).
+  const handleFiles = (rawFiles, progress, expectedType = null) => {
     const { validFiles, hasInvalid } = filterSupportedDocuments(
       Array.from(rawFiles),
       expectedType
@@ -258,7 +267,9 @@ export default function CourseMaterials() {
       );
       return;
     }
-    uploadMutation.mutate(validFiles);
+    const items = toUploadItems(validFiles);
+    progress.begin(items);
+    uploadMutation.mutate({ items, onProgress: progress.update });
   };
 
   const handleModalSubmit = ({ title, content }) => {

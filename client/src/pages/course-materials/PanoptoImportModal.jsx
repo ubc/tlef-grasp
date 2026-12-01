@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Modal from "../../components/ui/Modal";
+import { ItemProgress, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
+import { useBatchProgress } from "../../hooks/useBatchProgress";
+import { ITEM_STATUS, describeBatchDone } from "../../lib/progress";
 import { LoadingRow } from "../../components/ui/states";
 import { usePanoptoFolderSessions, usePanoptoFolders } from "../../hooks/usePanopto";
 import { filterCanvasFiles } from "../../lib/canvasMaterialImport";
@@ -20,11 +23,8 @@ const btnSecondary =
 const btnPrimary =
   "rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:opacity-60";
 
-const STATUS_ICONS = {
-  importing: "fa-spinner fa-spin text-primary",
-  imported: "fa-check-circle text-green-600",
-  failed: "fa-exclamation-circle text-danger",
-};
+// How this picker names the shared item statuses to screen readers.
+const STATUS_LABELS = { processing: "Importing", done: "Imported" };
 
 // Coming back here after connecting reopens this picker.
 const RETURN_TO = "/course-materials?panopto=import";
@@ -36,10 +36,8 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
   const [folderId, setFolderId] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(() => new Set());
-  // { [sessionId]: { status: "importing" | "imported" | "failed", message? } }
-  const [progress, setProgress] = useState({});
-  // How many videos the running import was started with.
-  const [batchSize, setBatchSize] = useState(0);
+  // Per-video import status, kept for the latest run.
+  const progress = useBatchProgress();
   const folderFieldId = useId();
   const searchFieldId = useId();
 
@@ -80,17 +78,16 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
   const changeFolder = (id) => {
     setFolderId(id);
     setSelected(new Set());
-    setProgress({});
+    progress.reset();
     setSearch("");
   };
 
   const startImport = () => {
-    setProgress({});
-    setBatchSize(chosen.length);
-    onImport(chosen, (sessionId, state, message) => {
-      setProgress((current) => ({ ...current, [sessionId]: { status: state, message } }));
+    progress.begin(chosen);
+    onImport(chosen, (sessionId, update) => {
+      progress.update(sessionId, update);
       // A video that made it in needs no second try; a failed one stays picked.
-      if (state === "imported") {
+      if (update.status === ITEM_STATUS.DONE) {
         setSelected((current) => {
           const next = new Set(current);
           next.delete(sessionId);
@@ -100,7 +97,7 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
     });
   };
 
-  const done = Object.values(progress).filter((entry) => entry.status !== "importing").length;
+  const { position, total, finished } = progress.summary;
 
   return (
     <Modal
@@ -111,11 +108,9 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
       footer={
         <>
           <span className="mr-auto self-center text-sm text-muted" aria-live="polite">
-            {importing
-              ? `Importing ${Math.min(done + 1, batchSize)} of ${batchSize}. This can take a minute per video.`
-              : chosen.length > 0
-                ? `${pluralize(chosen.length, "video")} selected`
-                : ""}
+            {!importing && chosen.length > 0
+              ? `${pluralize(chosen.length, "video")} selected`
+              : ""}
           </span>
           <button type="button" onClick={onClose} disabled={importing} className={btnSecondary}>
             Close
@@ -165,6 +160,27 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
         </p>
       ) : (
         <div className="space-y-4">
+          {!importing && total > 0 && (
+            <RunProgress
+              active={false}
+              finished
+              needsAttention={progress.summary.failed > 0}
+              label="Import"
+              doneLabel={describeBatchDone(progress.summary, "video", "imported")}
+              completed={finished}
+              total={total}
+            />
+          )}
+          {importing && total > 0 && (
+            <RunProgress
+              active
+              label={`Importing video ${position} of ${total}`}
+              completed={finished}
+              total={total}
+              unit="done"
+              hint="Each video is read and indexed before the next one starts. This can take a minute per video."
+            />
+          )}
           <p className="text-sm text-muted">
             GRASP imports each video&rsquo;s captions as text. Videos stay in Panopto.
           </p>
@@ -235,8 +251,8 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
                 <ul className="max-h-[45vh] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
                   {visible.map((session) => {
                     const selectable = panoptoSessionSelectable(session);
-                    const state = progress[session.id];
-                    const note = state?.status === "failed" ? state.message : panoptoSessionNote(session);
+                    const state = progress.stateOf(session.id);
+                    const note = state?.status === ITEM_STATUS.FAILED ? state.message : panoptoSessionNote(session);
                     return (
                       <li key={session.id}>
                         <label
@@ -272,23 +288,18 @@ export default function PanoptoImportModal({ courseId, status, importing, onImpo
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>
+                            <ItemProgress name={session.name} state={state} processingText="Importing" />
                             {note && (
                               <span
                                 className={`mt-0.5 block text-xs ${
-                                  state?.status === "failed" ? "text-danger" : "text-muted"
+                                  state?.status === ITEM_STATUS.FAILED ? "text-warning" : "text-muted"
                                 }`}
                               >
                                 {note}
                               </span>
                             )}
                           </span>
-                          {state && (
-                            <i
-                              className={`fas ${STATUS_ICONS[state.status]} mt-1 shrink-0`}
-                              role="img"
-                              aria-label={state.status}
-                            />
-                          )}
+                          <ItemStatusIcon status={state?.status} labels={STATUS_LABELS} className="mt-1" />
                         </label>
                       </li>
                     );

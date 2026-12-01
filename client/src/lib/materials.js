@@ -97,3 +97,15 @@ export function getUploadValidationMessage(expectedType = null) {
   }
   return "PDF, DOCX, and PPTX are the supported file formats at this time.";
 }
+
+// Give each file picked for upload a stable id within its batch, so its
+// progress can be tracked while it is in flight. Index first: two picks of
+// the same file name in one batch are still two rows.
+export function toUploadItems(files) {
+  return Array.from(files).map((file, index) => ({
+    id: `${index}:${file.name}:${file.size}:${file.lastModified ?? ""}`,
+    name: file.name,
+    size: file.size,
+    file,
+  }));
+}

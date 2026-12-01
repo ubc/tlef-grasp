@@ -38,6 +38,18 @@
      gradient, so contrast here is on us, not on the scan. */
   --color-welcome-from: #667eea;
   --color-welcome-to: #764ba2;
+
+  /* Calm progress palette (components/ui/progress.jsx, issue #212). Waiting
+     is stressful, so progress reads as restful rather than urgent: a soft
+     teal fill on a warm-sand track, inside a pale-sage panel. Verified:
+     calm-fill vs calm-track 3.97:1 and vs white 4.89:1 (clears the 3:1 that
+     WCAG 1.4.11 asks of a meaningful graphic); ink 10.17:1, muted 5.11:1 and
+     calm-done 5.59:1 as text on calm-surface. */
+  --color-calm-fill: #467a73;
+  --color-calm-track: #ece7dc;
+  --color-calm-surface: #f4f7f3;
+  --color-calm-border: #d6e0d6;
+  --color-calm-done: #3f6b5e;
 }
 
 @layer base {
@@ -82,6 +94,49 @@
 
 @utility animate-toast-in {
   animation: toast-in 0.3s ease-out;
+}
+
+/* Progress motion (components/ui/progress.jsx). Kept low-arousal: slow,
+   eased, never strobing. All of it is applied only under motion-safe:, so
+   reduced-motion users get still visuals instead. */
+
+/* Unknown length: a ring that turns slowly and steadily while softly fading
+   in and out (CalmSpinner). The two rhythms differ so it never feels like a
+   mechanical tick. */
+@keyframes progress-orbit-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes progress-orbit-fade {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@utility animate-progress-orbit {
+  animation:
+    progress-orbit-turn 3.6s linear infinite,
+    progress-orbit-fade 2.8s ease-in-out infinite;
+}
+
+/* Finishing: one soft glow that fades out, not a burst. */
+@keyframes progress-settle {
+  0% {
+    box-shadow: 0 0 0 0 rgb(70 122 115 / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(70 122 115 / 0);
+  }
+}
+
+@utility animate-progress-settle {
+  animation: progress-settle 1.6s ease-out 1;
 }
 
 body {

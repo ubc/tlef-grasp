@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { queryKeys } from "../lib/queryKeys";
+import { runOneAtATime } from "../lib/batchRunner";
+import { ITEM_STATUS } from "../lib/progress";
 
 export function useCourseMaterials(courseId) {
   const query = useQuery({
@@ -18,33 +20,44 @@ export function useInvalidateMaterials(courseId) {
     queryClient.invalidateQueries({ queryKey: queryKeys.materials(courseId) });
 }
 
-// Upload document files one at a time (matching the legacy flow); resolves
-// with { uploaded, errors } so the caller can report per-file failures.
+// Upload document files one at a time (each one is parsed, its images
+// described and indexed on the server before the next starts). Takes items
+// from toUploadItems; onProgress(id, { status, percent?, message? }) reports
+// each file from upload through processing. Resolves with
+// { uploaded, errors } so the caller can report per-file failures.
 export function useUploadMaterials(courseId, options) {
   const invalidate = useInvalidateMaterials(courseId);
   return useMutation({
-    mutationFn: async (files) => {
-      let uploaded = 0;
-      const errors = [];
-      for (const file of files) {
-        try {
+    mutationFn: async ({ items, onProgress }) => {
+      const { succeeded, errors } = await runOneAtATime(items, {
+        onProgress,
+        activeStatus: ITEM_STATUS.UPLOADING,
+        fallbackMessage: "Upload failed",
+        run: async ({ file, name }, report) => {
           const formData = new FormData();
           formData.append("file", file);
           formData.append("courseId", courseId);
           formData.append("sourceId", `${courseId}-${Date.now()}-${Math.random()}`);
-          formData.append("documentTitle", file.name);
+          formData.append("documentTitle", name);
 
-          const data = await api.post("/api/material/upload", formData);
-          if (data.success) {
-            uploaded++;
-          } else {
-            errors.push({ name: file.name, message: "Failed to process file on server" });
-          }
-        } catch (error) {
-          errors.push({ name: file.name, message: error.message });
-        }
-      }
-      return { uploaded, errors };
+          let processing = false;
+          const data = await api.upload("/api/material/upload", formData, {
+            onUploadProgress: ({ percent }) => {
+              if (processing) return;
+              // Every byte sent: the server is now parsing the file, which
+              // for a large PDF is most of the wait.
+              if (percent >= 100) {
+                processing = true;
+                report({ status: ITEM_STATUS.PROCESSING });
+              } else {
+                report({ percent });
+              }
+            },
+          });
+          if (!data?.success) throw new Error("Failed to process file on server");
+        },
+      });
+      return { uploaded: succeeded.length, errors };
     },
     ...options,
     onSuccess: (...args) => {

@@ -5,6 +5,7 @@ import {
   useLinkMoodleSection,
   useMoodleGroups,
 } from "../../hooks/useMoodleIntegration";
+import { CalmSpinner } from "../ui/progress";
 
 const optionClass =
   "flex cursor-pointer items-center gap-3 border-b border-gray-100 px-4 py-3 last:border-b-0 hover:bg-gray-50";
@@ -188,7 +189,7 @@ export default function MoodleSectionLinkModal({
 function LoadingLine({ label }) {
   return (
     <div className="rounded-xl border border-gray-200 px-4 py-4 text-sm text-muted">
-      <i className="fas fa-spinner fa-spin mr-2 text-primary" /> {label}
+      <CalmSpinner size="sm" className="mr-2" /> {label}
     </div>
   );
 }

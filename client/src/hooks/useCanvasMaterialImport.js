@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lmsRequest } from "../lib/lmsApi";
+import { runOneAtATime } from "../lib/batchRunner";
 import { queryKeys } from "../lib/queryKeys";
 import { markCanvasDisconnected } from "./useCanvasIntegration";
 
@@ -60,48 +61,31 @@ export function useCanvasCourseFiles(courseId, canvasCourseId, { enabled = true 
 // server, like an upload). One file failing does not stop the others, except
 // when Canvas refuses the token: then every later file would fail the same way.
 // Resolves with { imported: [{ id, name }], errors: [{ id, name, message }] };
-// onProgress(fileId, "importing" | "imported" | "failed", message) reports each
-// file as it goes.
+// onProgress(fileId, { status, message? }) reports each file as it goes.
 export function useImportCanvasFiles(courseId, options) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ canvasCourseId, files, onProgress }) => {
-      const imported = [];
-      const errors = [];
-      let disconnected = null;
-
-      for (const file of files) {
-        if (disconnected) {
-          errors.push({ id: file.id, name: file.name, message: disconnected });
-          onProgress?.(file.id, "failed", disconnected);
-          continue;
-        }
-        onProgress?.(file.id, "importing");
-        try {
-          await lmsRequest(
+      const { succeeded, errors } = await runOneAtATime(files, {
+        onProgress,
+        fallbackMessage: "Import failed",
+        run: (file) =>
+          lmsRequest(
             `${importBase(courseId)}/${encodeURIComponent(canvasCourseId)}/files/${encodeURIComponent(file.id)}/import`,
             { method: "POST" }
-          );
-          imported.push({ id: file.id, name: file.name });
-          onProgress?.(file.id, "imported");
-        } catch (error) {
-          // Someone else imported it in the meantime: it is in the course, which
-          // is what was asked for.
-          if (error.body?.code === "already-imported") {
-            imported.push({ id: file.id, name: file.name });
-            onProgress?.(file.id, "imported");
-            continue;
-          }
-          const message = error.message || "Import failed";
+          ).then(() => undefined),
+        onError: (error) => {
+          // Someone else imported it in the meantime: it is in the course,
+          // which is what was asked for.
+          if (error.body?.code === "already-imported") return { recovered: {} };
           if (error.body?.connected === false) {
             markCanvasDisconnected(queryClient, error);
-            disconnected = message;
+            return { halt: true };
           }
-          errors.push({ id: file.id, name: file.name, message });
-          onProgress?.(file.id, "failed", message);
-        }
-      }
-      return { imported, errors };
+          return undefined;
+        },
+      });
+      return { imported: succeeded, errors };
     },
     ...options,
     onSuccess: (data, variables, ...rest) => {

@@ -13,6 +13,7 @@ import {
 } from "../../lib/questionImport";
 import { useImportedObjectives } from "../../hooks/useImportedObjectives";
 import ImportQuestionReview from "../../components/ImportQuestionReview";
+import { CalmSpinner } from "../../components/ui/progress";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary focus:outline-none";
@@ -243,7 +244,7 @@ export default function ImportQuizPanel({ courseId, onBack, onCreated }) {
         >
           {createMutation.isPending ? (
             <>
-              <i className="fas fa-spinner fa-spin" /> Importing...
+              <CalmSpinner size="sm" tone="current" /> Importing...
             </>
           ) : (
             <>

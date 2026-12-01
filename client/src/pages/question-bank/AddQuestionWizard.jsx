@@ -7,6 +7,8 @@ import { describeAddQuestionsResult } from "../../lib/questionImport";
 import { useSelectedCourse } from "../../stores/appStore";
 import { generateWizardQuestion } from "../question-generation/generationApi";
 import Modal from "../../components/ui/Modal";
+import { RunProgress } from "../../components/ui/progress";
+import { LoadingRow } from "../../components/ui/states";
 import QuestionDetailsFields from "./QuestionDetailsFields";
 import ImportQuestionsModal from "./ImportQuestionsModal";
 import { useToast } from "../../components/ui/Toast";
@@ -543,10 +545,7 @@ export default function AddQuestionWizard({ courseId, quizzes, onClose }) {
 
       {step === 2 &&
         (objectivesLoading ? (
-          <div className="py-10 text-center text-muted">
-            <i className="fas fa-spinner fa-spin mb-2 text-2xl text-primary" />
-            <p>Loading objectives...</p>
-          </div>
+          <LoadingRow label="Loading objectives..." />
         ) : (
           <div className="space-y-4">
             <div>
@@ -712,14 +711,12 @@ export default function AddQuestionWizard({ courseId, quizzes, onClose }) {
 
       {step === 4 &&
         (generating ? (
-          <div className="py-12 text-center text-muted">
-            <i className="fas fa-spinner fa-spin mb-3 text-3xl text-primary" />
-            <p className="font-medium text-ink">Generating your question…</p>
-            <p className="mt-1 text-xs">
-              Drafting a {questionType?.replace(/-/g, " ")} question from your course
-              materials and reviewing it for quality.
-            </p>
-          </div>
+          <RunProgress
+            active
+            label="Generating your question"
+            hint={`Drafting a ${questionType?.replace(/-/g, " ")} question from your course materials and reviewing it for quality.`}
+            className="my-8"
+          />
         ) : source === "ai" && generationError ? (
           <div className="py-10 text-center">
             <i className="fas fa-exclamation-triangle mb-3 text-3xl text-danger" />

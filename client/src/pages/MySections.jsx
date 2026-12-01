@@ -31,6 +31,7 @@ import {
   formatLastSynced,
   sectionSyncMode,
 } from "../lib/lmsRosterSync";
+import { CalmSpinner } from "../components/ui/progress";
 
 const headClass =
   "border-b border-gray-200 px-4 py-3 text-left text-sm font-semibold text-muted";
@@ -298,7 +299,7 @@ export default function MySections() {
               </label>
               {instructorLoading ? (
                 <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-5 text-sm text-muted">
-                  <i className="fas fa-spinner fa-spin text-primary" /> Loading sections…
+                  <CalmSpinner size="sm" /> Loading sections…
                 </div>
               ) : availableSections.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-gray-200 px-4 py-5 text-center text-sm text-muted">
@@ -366,7 +367,7 @@ export default function MySections() {
               className="ml-auto inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-50"
             >
               {addMutation.isPending ? (
-                <><i className="fas fa-spinner fa-spin" /> Adding…</>
+                <><CalmSpinner size="sm" tone="current" /> Adding…</>
               ) : (
                 <><i className="fas fa-plus" /> Add Section{selectedIds.length !== 1 ? "s" : ""}</>
               )}
@@ -458,7 +459,7 @@ export default function MySections() {
                             className={rowButtonClass}
                           >
                             {isCanvasSyncing(section) ? (
-                              <><i className="fas fa-spinner fa-spin" aria-hidden="true" /> Syncing…</>
+                              <><CalmSpinner size="sm" tone="current" /> Syncing…</>
                             ) : (
                               <><i className="fas fa-rotate" aria-hidden="true" /> Sync from Canvas</>
                             )}
@@ -479,7 +480,7 @@ export default function MySections() {
                             className={rowButtonClass}
                           >
                             {isAcademicSyncing(section) ? (
-                              <><i className="fas fa-spinner fa-spin" aria-hidden="true" /> Syncing…</>
+                              <><CalmSpinner size="sm" tone="current" /> Syncing…</>
                             ) : (
                               <><i className="fas fa-rotate" aria-hidden="true" /> Sync Students</>
                             )}

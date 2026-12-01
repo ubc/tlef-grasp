@@ -25,6 +25,7 @@ import {
 import { runPool } from "../../lib/async-pool";
 import { MAX_QUESTIONS_PER_OBJECTIVE } from "../../lib/constants";
 import { MC_OPTION_COUNT_CHOICES } from "../../lib/mcOptions";
+import { CalmSpinner } from "../../components/ui/progress";
 
 // How many objectives the "Add Existing" list loads at a time. Each one costs
 // two cheap GETs, so this only exists to keep a select-all over a large course
@@ -52,6 +53,8 @@ export default function ObjectivesStep({
   // whenever the dropdown closes, so reopening it always starts clean.
   const [selectedObjectiveIds, setSelectedObjectiveIds] = useState(() => new Set());
   const [addingObjectives, setAddingObjectives] = useState(false);
+  // { completed, total } objectives loaded while adding several.
+  const [addProgress, setAddProgress] = useState(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   // Deleting is two modals. The first asks which delete was meant:
   // { kind: 'objective' | 'granular', groupId, objectiveId, item? }.
@@ -207,9 +210,12 @@ export default function ObjectivesStep({
     if (chosen.length === 0) return;
 
     setAddingObjectives(true);
+    setAddProgress({ completed: 0, total: chosen.length });
+    const countOne = () =>
+      setAddProgress((current) => current && { ...current, completed: current.completed + 1 });
     try {
       const settled = await runPool(
-        chosen.map((objective) => () => fetchObjectiveDetail(objective)),
+        chosen.map((objective) => () => fetchObjectiveDetail(objective).finally(countOne)),
         { concurrency: OBJECTIVE_FETCH_CONCURRENCY }
       );
 
@@ -244,6 +250,7 @@ export default function ObjectivesStep({
       setSelectedObjectiveIds(new Set(failed.map((objective) => String(objective._id))));
     } finally {
       setAddingObjectives(false);
+      setAddProgress(null);
     }
   };
 
@@ -718,7 +725,10 @@ export default function ObjectivesStep({
                 >
                   {addingObjectives ? (
                     <>
-                      <i className="fas fa-spinner fa-spin" /> Adding...
+                      <CalmSpinner size="sm" tone="current" />
+                      {addProgress && addProgress.total > 1
+                        ? `Adding… ${addProgress.completed} of ${addProgress.total}`
+                        : "Adding…"}
                     </>
                   ) : (
                     // Counted once something is checked, so the button says
