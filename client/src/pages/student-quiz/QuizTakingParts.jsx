@@ -12,6 +12,7 @@ import {
 } from "../../lib/mcOptions";
 import { ImageZoomOverlay } from "../../components/QuestionImage";
 import { questionImageSrc } from "../../lib/questionImages";
+import { CalmSpinner } from "../../components/ui/progress";
 
 export function Timer({ expiresAt, onExpire }) {
   const [, forceTick] = useState(0);
@@ -691,7 +692,7 @@ export function CompletionScreen({
 
         {saving && (
           <p className="mt-4 text-sm font-medium text-muted" role="status">
-            <i className="fas fa-spinner fa-spin mr-2" aria-hidden="true" />
+            <CalmSpinner size="sm" className="mr-2" />
             Recording your result...
           </p>
         )}

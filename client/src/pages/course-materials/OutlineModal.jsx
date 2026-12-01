@@ -1,4 +1,6 @@
 import Modal from "../../components/ui/Modal";
+import { CalmSpinner, RunProgress } from "../../components/ui/progress";
+import { LoadingRow } from "../../components/ui/states";
 import { useMaterialOutline } from "../../hooks/useMaterials";
 
 // Read the outline a material was summarized into. An outline is model output
@@ -42,7 +44,7 @@ export default function OutlineModal({
           >
             {generating ? (
               <>
-                <i className="fas fa-spinner fa-spin" /> Generating...
+                <CalmSpinner size="sm" tone="current" /> Generating...
               </>
             ) : (
               <>
@@ -53,11 +55,16 @@ export default function OutlineModal({
         </>
       }
     >
-      {isPending && (
-        <p className="py-6 text-center text-muted">
-          <i className="fas fa-spinner fa-spin mr-2" /> Loading outline...
-        </p>
+      {generating && (
+        <RunProgress
+          active
+          label="Generating outline"
+          hint="Reading the whole material and summarizing its topics. Long materials can take a minute or two."
+          className="mb-4"
+        />
       )}
+
+      {isPending && <LoadingRow label="Loading outline..." />}
 
       {missing && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">

@@ -9,6 +9,7 @@ import {
 import { useDisconnectPanopto } from "../../hooks/usePanopto";
 import { PANOPTO_RETURN_ERRORS, panoptoConnectUrl } from "../../lib/panoptoImport";
 import { useToast } from "../ui/Toast";
+import { CalmSpinner } from "../ui/progress";
 
 const secondaryBtnClass =
   "inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-gray-50 disabled:opacity-60";
@@ -68,7 +69,7 @@ export function CanvasConnectionPanel({ status, returnState }) {
             className={`${secondaryBtnClass} border-danger/40 text-danger hover:bg-danger/5`}
           >
             {disconnectMutation.isPending ? (
-              <><i className="fas fa-spinner fa-spin" /> Disconnecting…</>
+              <><CalmSpinner size="sm" tone="current" /> Disconnecting…</>
             ) : (
               <><i className="fas fa-unlink" /> Disconnect Canvas</>
             )}
@@ -125,7 +126,7 @@ export function PanoptoConnectionPanel({ status, returnState }) {
               className={`${secondaryBtnClass} border-danger/40 text-danger hover:bg-danger/5`}
             >
               {disconnectMutation.isPending ? (
-                <><i className="fas fa-spinner fa-spin" /> Disconnecting…</>
+                <><CalmSpinner size="sm" tone="current" /> Disconnecting…</>
               ) : (
                 <><i className="fas fa-unlink" /> Disconnect Panopto</>
               )}
@@ -203,7 +204,7 @@ export function MoodleConnectionPanel({ status }) {
               className={`${secondaryBtnClass} border-danger/40 text-danger hover:bg-danger/5`}
             >
               {disconnectMutation.isPending ? (
-                <><i className="fas fa-spinner fa-spin" /> Disconnecting…</>
+                <><CalmSpinner size="sm" tone="current" /> Disconnecting…</>
               ) : (
                 <><i className="fas fa-unlink" /> Disconnect Moodle</>
               )}
@@ -243,7 +244,7 @@ export function MoodleConnectionPanel({ status }) {
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-medium text-white transition-colors hover:bg-primary-dark disabled:opacity-50"
           >
             {connectMutation.isPending ? (
-              <><i className="fas fa-spinner fa-spin" /> Connecting…</>
+              <><CalmSpinner size="sm" tone="current" /> Connecting…</>
             ) : (
               <><i className="fas fa-link" /> Connect Moodle</>
             )}
@@ -287,7 +288,7 @@ function ErrorBox({ message }) {
 function LoadingLine({ label }) {
   return (
     <p className="mt-5 text-sm text-muted">
-      <i className="fas fa-spinner fa-spin mr-2" /> {label}
+      <CalmSpinner size="sm" className="mr-2" /> {label}
     </p>
   );
 }

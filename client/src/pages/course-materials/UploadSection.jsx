@@ -3,7 +3,7 @@ import Modal from "../../components/ui/Modal";
 import { ItemProgress, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
 import { useBatchProgress } from "../../hooks/useBatchProgress";
 import { formatFileSize } from "../../lib/format";
-import { ITEM_STATUS } from "../../lib/progress";
+import { ITEM_STATUS, describeBatchDone } from "../../lib/progress";
 import {
   MATERIAL_UPLOAD_TYPES,
   SUPPORTED_DOCUMENT_ACCEPT,
@@ -185,6 +185,18 @@ export default function UploadSection({
             )}
           </div>
 
+          {progress.items.length > 0 && !uploading && (
+            <RunProgress
+              active={false}
+              finished
+              needsAttention={progress.summary.failed > 0}
+              label="Upload"
+              doneLabel={describeBatchDone(progress.summary, "file", "uploaded")}
+              completed={progress.summary.finished}
+              total={progress.summary.total}
+            />
+          )}
+
           {progress.items.length > 0 && (
             <UploadFileList items={progress.items} stateOf={progress.stateOf} />
           )}
@@ -230,7 +242,7 @@ function UploadFileList({ items, stateOf }) {
                 processingText="Reading text and describing images"
               />
               {state?.status === ITEM_STATUS.FAILED && state.message && (
-                <span className="mt-0.5 block text-xs text-danger">{state.message}</span>
+                <span className="mt-0.5 block text-xs text-warning">{state.message}</span>
               )}
             </span>
           </li>

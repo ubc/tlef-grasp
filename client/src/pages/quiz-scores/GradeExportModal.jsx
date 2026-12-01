@@ -3,6 +3,7 @@ import Modal from "../../components/ui/Modal";
 import { useGradeExportOverview } from "../../hooks/useQuizzes";
 import { downloadGradeCsv } from "../../lib/exports";
 import { formatDateTime } from "../../lib/format";
+import { CalmSpinner } from "../../components/ui/progress";
 
 // Download one section's grades as a CSV for Canvas's gradebook import (#126).
 // Instructors and admins only; the API refuses anyone else.
@@ -106,10 +107,7 @@ export default function GradeExportModal({ open, courseId, sections, initialSect
             disabled={selected.size === 0 || downloading}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <i
-              className={`fas ${downloading ? "fa-circle-notch fa-spin" : "fa-file-csv"} mr-1.5`}
-              aria-hidden="true"
-            />
+            {downloading ? <CalmSpinner size="sm" tone="current" className="mr-1.5" /> : <i className="fas fa-file-csv mr-1.5" aria-hidden="true" />}
             Download CSV
           </button>
         </>
@@ -147,7 +145,7 @@ export default function GradeExportModal({ open, courseId, sections, initialSect
         </legend>
         {isPending ? (
           <p className="py-4 text-sm text-muted">
-            <i className="fas fa-circle-notch fa-spin mr-1.5" aria-hidden="true" />
+            <CalmSpinner size="sm" className="mr-1.5" />
             Loading quizzes...
           </p>
         ) : isError ? (

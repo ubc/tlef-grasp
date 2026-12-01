@@ -22,6 +22,7 @@ import {
 } from "../components/lms/LmsConnectionPanels";
 import { CO_INSTRUCTOR_PERMISSIONS } from "../lib/permissions";
 import { PROMPT_FIELDS, visiblePromptFields } from "../lib/prompts";
+import { CalmSpinner } from "../components/ui/progress";
 
 // Pipeline stages a course owner can tune, keyed to the server's
 // OPERATION_GROUPS so the labels match what the usage report prints.
@@ -281,7 +282,7 @@ export default function Settings() {
           >
             {saveMutation.isPending ? (
               <>
-                <i className="fas fa-spinner fa-spin" /> Saving...
+                <CalmSpinner size="sm" tone="current" /> Saving...
               </>
             ) : (
               <>

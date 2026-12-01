@@ -9,6 +9,7 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useToast } from "../components/ui/Toast";
 import { formatDateTime } from "../lib/format";
 import QuestionEditModal from "./question-bank/QuestionEditModal";
+import { CalmSpinner } from "../components/ui/progress";
 
 const STATUSES = ["pending", "reviewed", "resolved", "dismissed"];
 
@@ -208,7 +209,7 @@ export default function QuestionFlags() {
 function EmptyState({ text, loading = false }) {
   return (
     <div className="rounded-2xl bg-white py-16 text-center shadow-sm">
-      <i className={`fas ${loading ? "fa-circle-notch fa-spin" : "fa-flag"} mb-3 text-3xl text-gray-300`} />
+      {loading ? <CalmSpinner size="lg" className="mb-3" /> : <i className="fas fa-flag mb-3 text-3xl text-gray-300" aria-hidden="true" />}
       <p className="text-muted">{text}</p>
     </div>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import {
   ITEM_STATUS,
   applyItemUpdate,
+  describeBatchDone,
   estimateRemainingMs,
   formatElapsed,
   formatRemaining,
@@ -15,6 +16,11 @@ describe("progressPercent", () => {
     expect(progressPercent(1, 3)).toBe(33);
     expect(progressPercent(5, 4)).toBe(100);
     expect(progressPercent(-1, 4)).toBe(0);
+  });
+
+  it("never shows 100% before the work is complete", () => {
+    expect(progressPercent(996, 1000)).toBe(99);
+    expect(progressPercent(1000, 1000)).toBe(100);
   });
 
   it("reads a missing or zero total as 0, not NaN", () => {
@@ -106,5 +112,29 @@ describe("batch state", () => {
     let batch = startBatch(items.slice(0, 1));
     batch = applyItemUpdate(batch, "a", { status: ITEM_STATUS.DONE });
     expect(summarizeBatch(batch).position).toBe(1);
+  });
+});
+
+describe("describeBatchDone", () => {
+  it("confirms a clean run calmly", () => {
+    expect(describeBatchDone({ total: 3, failed: 0, succeeded: 3 }, "file", "uploaded")).toBe(
+      "All 3 files uploaded"
+    );
+    expect(describeBatchDone({ total: 1, failed: 0, succeeded: 1 }, "video", "imported")).toBe(
+      "1 video imported"
+    );
+  });
+
+  it("leads with what worked, then how many need another try", () => {
+    expect(describeBatchDone({ total: 4, failed: 1, succeeded: 3 }, "file", "uploaded")).toBe(
+      "3 of 4 files uploaded · 1 needs another try"
+    );
+    expect(describeBatchDone({ total: 4, failed: 2, succeeded: 2 }, "file", "uploaded")).toBe(
+      "2 of 4 files uploaded · 2 need another try"
+    );
+  });
+
+  it("is empty for an empty batch", () => {
+    expect(describeBatchDone({ total: 0, failed: 0, succeeded: 0 }, "file", "uploaded")).toBe("");
   });
 });

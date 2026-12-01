@@ -1,9 +1,12 @@
-// Loading / empty placeholders shared across pages.
+// Loading / empty placeholders shared across pages. Loading uses the same
+// calm, slowly turning ring as every other wait in the app.
+
+import { CalmSpinner } from "./progress";
 
 export function LoadingState({ label = "Loading...", className = "" }) {
   return (
-    <div className={`py-16 text-center text-muted ${className}`}>
-      <i className="fas fa-spinner fa-spin mb-3 text-2xl" />
+    <div role="status" className={`py-16 text-center text-muted ${className}`}>
+      <CalmSpinner size="lg" className="mb-3" />
       <p>{label}</p>
     </div>
   );
@@ -11,8 +14,8 @@ export function LoadingState({ label = "Loading...", className = "" }) {
 
 export function LoadingRow({ label = "Loading..." }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-10 text-muted">
-      <i className="fas fa-spinner fa-spin text-xl" />
+    <div role="status" className="flex items-center justify-center gap-3 py-10 text-muted">
+      <CalmSpinner size="md" />
       <span>{label}</span>
     </div>
   );

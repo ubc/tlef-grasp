@@ -9,6 +9,7 @@ import {
   inputClass,
   continueBtnClass,
 } from "./shared";
+import { CalmSpinner } from "../../components/ui/progress";
 
 export default function JoinTab() {
   const navigate = useNavigate();
@@ -73,7 +74,7 @@ export default function JoinTab() {
         >
           {joinMutation.isPending ? (
             <>
-              <i className="fas fa-spinner fa-spin mr-2" /> Joining...
+              <CalmSpinner size="sm" tone="current" className="mr-2" /> Joining...
             </>
           ) : (
             <>

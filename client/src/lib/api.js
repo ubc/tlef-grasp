@@ -80,7 +80,7 @@ function upload(path, formData, { onUploadProgress, signal } = {}) {
 
     const report = (loaded, total) => {
       if (!onUploadProgress || !total) return;
-      onUploadProgress({ loaded, total, percent: Math.min(100, Math.round((loaded / total) * 100)) });
+      onUploadProgress({ loaded, total, percent: Math.min(100, Math.floor((loaded / total) * 100)) });
     };
     if (xhr.upload) {
       xhr.upload.onprogress = (event) => {

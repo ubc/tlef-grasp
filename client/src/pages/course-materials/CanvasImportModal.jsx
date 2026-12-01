@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import Modal from "../../components/ui/Modal";
 import { ItemProgress, ItemStatusIcon, RunProgress } from "../../components/ui/progress";
 import { useBatchProgress } from "../../hooks/useBatchProgress";
-import { ITEM_STATUS } from "../../lib/progress";
+import { ITEM_STATUS, describeBatchDone } from "../../lib/progress";
 import { LoadingRow } from "../../components/ui/states";
 import { useCanvasCourseFiles } from "../../hooks/useCanvasMaterialImport";
 import {
@@ -124,6 +124,17 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
       }
     >
       <div className="space-y-4">
+        {!importing && total > 0 && (
+          <RunProgress
+            active={false}
+            finished
+            needsAttention={progress.summary.failed > 0}
+            label="Import"
+            doneLabel={describeBatchDone(progress.summary, "file", "imported")}
+            completed={finished}
+            total={total}
+          />
+        )}
         {importing && total > 0 && (
           <RunProgress
             active
@@ -259,7 +270,7 @@ export default function CanvasImportModal({ courseId, courses, importing, onImpo
                           {note && (
                             <span
                               className={`mt-0.5 block text-xs ${
-                                state?.status === ITEM_STATUS.FAILED ? "text-danger" : "text-muted"
+                                state?.status === ITEM_STATUS.FAILED ? "text-warning" : "text-muted"
                               }`}
                             >
                               {note}

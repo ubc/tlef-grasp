@@ -20,12 +20,18 @@ export const isActiveStatus = (status) => ACTIVE_STATUSES.has(status);
 export const isFinishedStatus = (status) => FINISHED_STATUSES.has(status);
 
 // Whole-number percentage, clamped to 0–100. A total that is missing or zero
-// reads as 0 rather than NaN or Infinity.
+// reads as 0 rather than NaN or Infinity. Rounded down, so the bar never
+// shows 100% (or a full bar) before the work is actually complete.
 export function progressPercent(completed, total) {
   if (!Number.isFinite(total) || total <= 0) return 0;
   const ratio = Math.max(0, Math.min(1, (Number(completed) || 0) / total));
-  return Math.round(ratio * 100);
+  return Math.floor(ratio * 100);
 }
+
+// How long a finished run stays on screen, settling, before its panel
+// closes: long enough to see the calm confirmation, short enough not to
+// hold anyone up.
+export const COMPLETION_SETTLE_MS = 1200;
 
 /**
  * Time left, extrapolated from the average pace so far.
@@ -115,4 +121,19 @@ export function summarizeBatch(batch) {
     succeeded: finished - failed,
     position: Math.min(finished + 1, total),
   };
+}
+
+/**
+ * A calm, honest one-line confirmation for a finished batch.
+ * describeBatchDone({ total: 3, failed: 0, succeeded: 3 }, "file", "uploaded")
+ *   → "All 3 files uploaded"
+ * With failures it says how many made it and that the rest need another try,
+ * rather than leading with the failure.
+ */
+export function describeBatchDone({ total, failed, succeeded }, noun, verb) {
+  const plural = (n) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  if (total === 0) return "";
+  if (failed === 0) return total === 1 ? `${plural(1)} ${verb}` : `All ${plural(total)} ${verb}`;
+  const retry = failed === 1 ? "1 needs another try" : `${failed} need another try`;
+  return `${succeeded} of ${plural(total)} ${verb} · ${retry}`;
 }

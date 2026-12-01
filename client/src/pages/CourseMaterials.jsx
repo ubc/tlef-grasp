@@ -28,6 +28,7 @@ import {
   getUploadValidationMessage,
   toUploadItems,
 } from "../lib/materials";
+import { COMPLETION_SETTLE_MS } from "../lib/progress";
 import { useToast } from "../components/ui/Toast";
 import { LoadingState, EmptyState } from "../components/ui/states";
 import UploadSection from "./course-materials/UploadSection";
@@ -146,6 +147,10 @@ export default function CourseMaterials() {
 
   /* ------------------------------ Mutations ------------------------------ */
 
+  // A run that finished cleanly closes its panel after a short pause, so the
+  // calm confirmation is seen rather than snatched away.
+  const afterSettle = (close) => setTimeout(close, COMPLETION_SETTLE_MS);
+
   const uploadMutation = useUploadMaterials(courseId, {
     onSuccess: ({ uploaded, errors }) => {
       errors.forEach((error) =>
@@ -156,7 +161,7 @@ export default function CourseMaterials() {
       }
       // Like the Canvas import: stays open when a file failed, so the reason
       // is visible next to it.
-      if (errors.length === 0) setShowUpload(false);
+      if (errors.length === 0) afterSettle(() => setShowUpload(false));
     },
   });
 
@@ -166,7 +171,7 @@ export default function CourseMaterials() {
     onSuccess: (result) => {
       const { message, type } = describeCanvasImportResult(result);
       showToast(message, type);
-      if (result.errors.length === 0) setModal(null);
+      if (result.errors.length === 0) afterSettle(() => setModal(null));
     },
     onError: (error) =>
       showToast(error.message || "Error importing from Canvas. Please try again.", "error"),
@@ -185,7 +190,7 @@ export default function CourseMaterials() {
       ];
       if (result.errors.length === 0) {
         setObjectiveOffer([]);
-        offerObjectives(videos);
+        afterSettle(() => offerObjectives(videos));
       } else {
         setObjectiveOffer(videos);
       }

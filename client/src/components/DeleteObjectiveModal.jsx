@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Modal from "./ui/Modal";
 import { useObjectiveDeletionImpact } from "../hooks/useObjectives";
+import { CalmSpinner } from "./ui/progress";
 
 // Delete confirmation that first checks for linked questions and, when any
 // exist, makes the instructor choose whether to delete them or keep them as
@@ -84,7 +85,7 @@ export default function DeleteObjectiveModal({
     >
       {loading ? (
         <p className="flex items-center gap-2 text-muted">
-          <i className="fas fa-spinner fa-spin" /> Checking for linked questions...
+          <CalmSpinner size="sm" /> Checking for linked questions...
         </p>
       ) : !hasLinkedQuestions ? (
         <p className="text-ink">

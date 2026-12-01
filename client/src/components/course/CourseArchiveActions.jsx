@@ -2,6 +2,7 @@ import { useState } from "react";
 import Modal from "../ui/Modal";
 import { useToast } from "../ui/Toast";
 import { useArchiveCourse, useUnarchiveCourse } from "../../hooks/useCourses";
+import { CalmSpinner } from "../ui/progress";
 
 // Archive / unarchive controls, shared by the Settings page (where a course is
 // archived), the Archived tab in the Manage-courses hub, and the read-only
@@ -34,7 +35,7 @@ export function ArchiveCourseButton({ courseId, courseName, onArchived, classNam
           "inline-flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm font-semibold text-warning transition-colors hover:bg-warning/20 disabled:cursor-not-allowed disabled:opacity-60"
         }
       >
-        <i className={`fas ${archive.isPending ? "fa-spinner fa-spin" : "fa-box-archive"}`} />
+        {archive.isPending ? <CalmSpinner size="sm" tone="current" /> : <i className="fas fa-box-archive" aria-hidden="true" />}
         <span>Archive course</span>
       </button>
 
@@ -133,7 +134,7 @@ export function UnarchiveCourseButton({ course, onRestored, className = "" }) {
           "inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         }
       >
-        <i className={`fas ${unarchive.isPending ? "fa-spinner fa-spin" : "fa-box-open"}`} />
+        {unarchive.isPending ? <CalmSpinner size="sm" tone="current" /> : <i className="fas fa-box-open" aria-hidden="true" />}
         <span>Unarchive</span>
       </button>
 

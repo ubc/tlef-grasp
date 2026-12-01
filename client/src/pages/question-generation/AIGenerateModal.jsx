@@ -7,7 +7,7 @@ import { MAX_MATERIALS_PER_OBJECTIVE } from "../../lib/constants";
 import Modal from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { OBJECTIVE_RUN_PHASE, generateAndSaveObjectives } from "./objectiveGeneration";
-import { RunProgress } from "../../components/ui/progress";
+import { CalmSpinner, RunProgress } from "../../components/ui/progress";
 import { existingObjectiveCoverage } from "./existingObjectiveCoverage";
 
 function getMaterialTypeLabel(fileType) {
@@ -197,7 +197,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
           >
             {generating ? (
               <>
-                <i className="fas fa-spinner fa-spin" /> Generating...
+                Generating…
               </>
             ) : (
               <>
@@ -336,7 +336,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
       <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3">
         {materialsPending ? (
           <div className="py-5 text-center text-muted">
-            <i className="fas fa-spinner fa-spin mr-2" /> Loading materials...
+            <CalmSpinner size="sm" className="mr-2" /> Loading materials...
           </div>
         ) : materials.length === 0 ? (
           <div className="py-5 text-center text-muted">
@@ -384,7 +384,7 @@ export default function AIGenerateModal({ course, onClose, onSaved, onUseExistin
       {/* Objectives already saved for the selection */}
       {checkingExisting && (
         <p className="mt-4 text-sm text-muted" role="status">
-          <i className="fas fa-spinner fa-spin mr-2" /> Checking for existing learning objectives...
+          <CalmSpinner size="sm" className="mr-2" /> Checking for existing learning objectives...
         </p>
       )}
       {hasExisting && (
@@ -454,7 +454,6 @@ function ObjectiveRunProgress({ progress }) {
     <RunProgress
       key={saving ? "saving" : "generating"}
       active
-      tone="info"
       className="mt-5"
       label={saving ? "Saving learning objectives" : "Generating learning objectives"}
       completed={saving ? progress.completed : 0}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMyAchievements } from "../hooks/useAchievements";
 import { useSelectedCourseId } from "../stores/appStore";
 import { formatDate } from "../lib/format";
+import { CalmSpinner } from "../components/ui/progress";
 
 const ACHIEVEMENT_DISPLAY = {
   quiz_completed: {
@@ -133,7 +134,7 @@ export default function Achievements() {
       {/* Grid / empty state */}
       {achievementsQuery.isPending ? (
         <div className="py-10 text-center text-muted">
-          <i className="fas fa-spinner fa-spin mb-4 text-3xl text-primary" />
+          <CalmSpinner size="lg" className="mb-4" />
           <p>Loading achievements...</p>
         </div>
       ) : filtered.length === 0 ? (

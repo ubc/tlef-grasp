@@ -19,6 +19,7 @@ import {
   FeedbackPanel,
   CompletionScreen,
 } from "./student-quiz/QuizTakingParts";
+import { CalmSpinner } from "../components/ui/progress";
 
 // Calculation questions tell the student the grading rule up front: the
 // tolerance mode the instructor chose (a range's bounds never reach the
@@ -145,7 +146,7 @@ export default function StudentQuiz() {
   if (loading || !quizData) {
     return (
       <div className="flex flex-col items-center justify-center p-24 text-muted">
-        <i className="fas fa-spinner fa-spin mb-5 text-5xl text-primary" />
+        <CalmSpinner size="xl" className="mb-5" />
         <p className="text-lg">Loading quiz...</p>
       </div>
     );

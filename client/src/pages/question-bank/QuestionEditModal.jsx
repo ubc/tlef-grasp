@@ -21,6 +21,7 @@ import {
   tolerancePayload,
   stemPlaceholderNames,
 } from "../../lib/calculationTolerance";
+import { CalmSpinner } from "../../components/ui/progress";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none read-only:cursor-not-allowed read-only:bg-gray-100";
@@ -356,7 +357,7 @@ export default function QuestionEditModal({ questionId, canEdit, courseId, onClo
     >
       {loading || (!form && !loadError) ? (
         <div className="py-10 text-center text-muted">
-          <i className="fas fa-spinner fa-spin mb-2 text-2xl" />
+          <CalmSpinner size="lg" className="mb-2" />
           <p>Loading question...</p>
         </div>
       ) : loadError ? (

@@ -7,6 +7,7 @@ import { downloadAnalyticsCsv } from "../lib/exports";
 import QuizzesTab from "./analytics/QuizzesTab";
 import QuestionsTab from "./analytics/QuestionsTab";
 import ObjectivesTab from "./analytics/ObjectivesTab";
+import { CalmSpinner } from "../components/ui/progress";
 
 // Class-level analytics. Everything on this page is an aggregate over the
 // students in scope; per-student results live on Quiz Scores.
@@ -103,10 +104,7 @@ export default function Analytics() {
           aria-busy={exporting}
           className="ml-auto inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <i
-            className={`fas ${exporting ? "fa-spinner fa-spin" : "fa-file-csv"}`}
-            aria-hidden="true"
-          />
+          {exporting ? <CalmSpinner size="sm" tone="current" /> : <i className="fas fa-file-csv" aria-hidden="true" />}
           {exporting ? "Exporting..." : `Export ${active.label} CSV`}
         </button>
       </div>
