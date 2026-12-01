@@ -1,12 +1,13 @@
 // Temporary parity test for the swap onto @ubc/genai-toolkit-questions, rung 1.
 //
-// The oracle is the parent commit's code (e3a075e), copied verbatim from
-// src/models/questions/MultipleChoiceQuestion.js and MultipleAnswerQuestion.js:
-// normalizeOptions and both validateAndNormalize methods, with the
-// multiple-answer copy calling the copied normalizeOptions. About 5,000 seeded
-// inputs per type go through the oracle and the new validateAndNormalize. They
-// must agree exactly: the same result with its keys in the same order, or the
-// same thrown error. All text is fabricated.
+// The oracle is the code this swap replaces, copied verbatim from e3a075e
+// (main hadn't changed it when this branch was rebased onto 5f34180):
+// normalizeOptions and both validateAndNormalize methods from
+// src/models/questions/MultipleChoiceQuestion.js and MultipleAnswerQuestion.js,
+// with the multiple-answer copy calling the copied normalizeOptions. About 5,000
+// seeded inputs per type go through the oracle and the new validateAndNormalize.
+// They must agree exactly: the same result with its keys in the same order, or
+// the same thrown error. All text is fabricated.
 //
 // The next swap PR that merges deletes this file (for rungs 1 to 3, rung 4's).
 

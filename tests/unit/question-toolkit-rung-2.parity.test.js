@@ -1,12 +1,14 @@
 // Temporary parity test for the swap onto @ubc/genai-toolkit-questions, rung 2.
 //
-// The oracle is the parent commit's code (e3a075e), copied verbatim: fnv1a32,
-// mulberry32 and seededOrder from src/utils/canvas-qti-map.js, and both
-// scramblers from src/controllers/rag-llm.js. Old and new run from the same seed,
-// so they see the same numbers, and they must agree exactly over about 5,000
-// inputs per function: the same result with its keys in the same order, the same
-// thrown error, and for the scramblers the same number of draws and the same log
-// line. All text is fabricated.
+// The oracle is the code this swap replaces, copied verbatim from e3a075e:
+// fnv1a32, mulberry32 and seededOrder from src/utils/canvas-qti-map.js, and both
+// scramblers from src/controllers/rag-llm.js. main hadn't changed any of it when
+// this branch was rebased onto 5f34180. Old and new run from the same seed, so
+// they see the same numbers, and they must agree exactly over about 5,000 inputs
+// per function: the same result with its keys in the same order, the same thrown
+// error, and for the scramblers the same number of draws and the same log line.
+// The one allowed difference is the toolkit's decision 9, below. All text is
+// fabricated.
 //
 // Contract rule 8 freezes the generator and the hash once 0.1.0 is out, so they
 // are compared directly too. That is why this file requires the package itself;
@@ -434,16 +436,44 @@ function outcomeOf(fn, ...args) {
   }
 }
 
-function expectSameEverywhere(inputs, oldFn, newFn) {
+// The toolkit's decision 9 (0.3.0-rc.2): a value String() can't read, such as
+// {"toString":1}, reads as blank text, where the old hash threw a TypeError.
+// Canvas idents only reach seededOrder as trimmed XML attribute text
+// (canvas-qti-parse.js), so GRASP never hashes such a value. Where the old code
+// threw for one, the new code must give what the old code gave for blank text.
+// Every other input must still agree exactly.
+function threwOnUnreadable(outcome) {
+  return (
+    outcome.threw?.[0] === 'TypeError' &&
+    outcome.threw[1] === 'Cannot convert object to primitive value'
+  );
+}
+
+function blankIfUnreadable(value) {
+  try {
+    String(value);
+    return value;
+  } catch {
+    return '';
+  }
+}
+
+function expectSameEverywhere(inputs, oldFn, newFn, { unreadableReadsAsBlank = false } = {}) {
   const mismatches = [];
+  let readAsBlank = 0;
   inputs.forEach((args) => {
-    const before = outcomeOf(oldFn, ...args);
+    let before = outcomeOf(oldFn, ...args);
+    if (unreadableReadsAsBlank && threwOnUnreadable(before)) {
+      before = outcomeOf(oldFn, ...args.map(blankIfUnreadable));
+      readAsBlank += 1;
+    }
     const after = outcomeOf(newFn, ...args);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       mismatches.push({ args: exact(args), before, after });
     }
   });
   expect(mismatches.slice(0, 5)).toEqual([]);
+  return { readAsBlank };
 }
 
 describe('swap parity, rung 2: the toolkit orders options as GRASP did', () => {
@@ -455,7 +485,10 @@ describe('swap parity, rung 2: the toolkit orders options as GRASP did', () => {
     expect(texts.filter((text) => !text.isWellFormed()).length).toBeGreaterThan(500);
     expect(texts.filter((text) => /[\u{10000}-\u{10ffff}]/u.test(text)).length).toBeGreaterThan(500);
 
-    expectSameEverywhere(inputs, Oracle.fnv1a32, fnv1a32Utf8);
+    const { readAsBlank } = expectSameEverywhere(inputs, Oracle.fnv1a32, fnv1a32Utf8, {
+      unreadableReadsAsBlank: true,
+    });
+    expect(readAsBlank).toBeGreaterThan(10);
   });
 
   test('mulberry32 draws what the old mulberry32 drew', () => {
@@ -475,7 +508,10 @@ describe('swap parity, rung 2: the toolkit orders options as GRASP did', () => {
     const lengths = new Set(inputs.map(([n]) => n));
     expect(lengths.size).toBe(10);
 
-    expectSameEverywhere(inputs, Oracle.seededOrder, seededOrder);
+    const { readAsBlank } = expectSameEverywhere(inputs, Oracle.seededOrder, seededOrder, {
+      unreadableReadsAsBlank: true,
+    });
+    expect(readAsBlank).toBeGreaterThan(10);
   });
 
   describe('scramblers', () => {
