@@ -16,6 +16,7 @@ const {
   answerKeysOf,
   gradeMultipleAnswer,
 } = require("../utils/mc-options");
+const { gradeMultipleChoice, matchFillInTheBlank } = require("../utils/question-toolkit");
 const { toStudentQuestions } = require('../services/student-question-view');
 const { promptOf } = require('../utils/question-prompt');
 const { resolveQuestionType } = require('../utils/question-type');
@@ -1128,27 +1129,10 @@ const checkQuestionAnswerHandler = async (req, res) => {
       // Always grade against canonical correctAnswer plus any acceptableAnswers.
       // Previously, a non-empty acceptableAnswers array replaced correctAnswer entirely,
       // so typing the canonical answer could incorrectly mark wrong.
-      const normalizeFib = (s) =>
-        String(s)
-          .normalize("NFKC")
-          .trim()
-          .toLowerCase()
-          .replace(/\s+/g, " ");
-      const given = normalizeFib(answerText);
-      const trimmedCanonical =
+      const { matched, gradable } = matchFillInTheBlank(question, answerText);
+      let isCorrect = matched;
+      const canonical =
         question.correctAnswer != null ? String(question.correctAnswer).trim() : "";
-      const variants = new Set();
-      if (trimmedCanonical) variants.add(trimmedCanonical);
-      if (Array.isArray(question.acceptableAnswers)) {
-        for (const a of question.acceptableAnswers) {
-          if (a == null) continue;
-          const t = String(a).trim();
-          if (t) variants.add(t);
-        }
-      }
-      const normalizedAcceptable = [...variants].map((a) => normalizeFib(a)).filter(Boolean);
-      let isCorrect = normalizedAcceptable.length > 0 && normalizedAcceptable.some((a) => a === given);
-      const canonical = trimmedCanonical;
 
       // LLM fallback (rescue only): an exact match never reaches the LLM and is
       // never downgraded. On mismatch the judge may flip the answer to correct
@@ -1156,7 +1140,7 @@ const checkQuestionAnswerHandler = async (req, res) => {
       // feedback. On LLM failure the exact-match verdict stands.
       let feedback = isCorrect ? "Correct." : "";
       let aiGraded = false;
-      if (!isCorrect && given && normalizedAcceptable.length > 0) {
+      if (!isCorrect && gradable) {
         try {
           const rescue = await answerGradingService.gradeFillInTheBlankAnswer({
             courseId: quiz.courseId,
@@ -1265,7 +1249,7 @@ const checkQuestionAnswerHandler = async (req, res) => {
 
     const correctAnswerLetter = correctAnswerKey(question.correctAnswer);
 
-    const isCorrect = selectedKey === correctAnswerLetter;
+    const isCorrect = gradeMultipleChoice(question.options, question.correctAnswer, selectedKey);
 
     const feedback = typeof selectedOptionObj === 'object'
       ? (selectedOptionObj.feedback || "")

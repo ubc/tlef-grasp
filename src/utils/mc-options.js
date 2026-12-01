@@ -95,17 +95,9 @@ function multipleAnswerError(options, correctAnswer) {
 // student which of the options they ticked are wrong and whether they left a
 // correct one unticked, but never which one.
 function gradeMultipleAnswer(correctAnswer, selected) {
-  const correctKeys = answerKeysOf(correctAnswer);
-  const selectedKeys = answerKeysOf(selected);
-  const wrongKeys = selectedKeys.filter((key) => !correctKeys.includes(key));
-  const missedCorrect = correctKeys.some((key) => !selectedKeys.includes(key));
-  return {
-    isCorrect: correctKeys.length > 0 && wrongKeys.length === 0 && !missedCorrect,
-    correctKeys,
-    selectedKeys,
-    wrongKeys,
-    missedCorrect,
-  };
+  // Required here, not at the top: the adapter requires this file.
+  const { gradeLetters } = require('./question-toolkit');
+  return gradeLetters(answerKeysOf(correctAnswer), answerKeysOf(selected));
 }
 
 module.exports = {

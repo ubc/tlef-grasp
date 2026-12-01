@@ -2,11 +2,13 @@ const {
   checkChoice,
   choiceRules,
   fnv1a32Utf8,
+  gradeChoice,
+  matchTextAnswer,
   mulberry32,
   shuffledOrder,
 } = require('@ubc/genai-toolkit-questions');
-const { MC_MIN_OPTIONS } = require('../constants/app-constants');
-const { optionKeysOf } = require('./mc-options');
+const { MC_MIN_OPTIONS, MC_OPTION_KEYS } = require('../constants/app-constants');
+const { correctAnswerKey, optionKeysOf } = require('./mc-options');
 
 // The one place GRASP calls @ubc/genai-toolkit-questions. Everything else
 // imports these functions, not the package. The toolkit's option lists are
@@ -99,6 +101,40 @@ function seededOrder(n, seedText) {
   return shuffledOrder(n, mulberry32(fnv1a32Utf8(seedText)));
 }
 
+// mc-options.js gradeMultipleAnswer, given letters already read by answerKeysOf.
+// It grades over all eight letters, not just the question's options, because a
+// stored list can name a letter the question no longer has, and that question
+// must stay impossible to get right.
+function gradeLetters(correctKeys, selectedKeys) {
+  const graded = gradeChoice(
+    MC_OPTION_KEYS.map((key) => ({ key, correct: correctKeys.includes(key) })),
+    selectedKeys
+  );
+  return {
+    isCorrect: graded.correct,
+    correctKeys,
+    selectedKeys: graded.selected.map((option) => option.key),
+    wrongKeys: graded.wrong.map((option) => option.key),
+    missedCorrect: graded.missedCorrect,
+  };
+}
+
+// The answer check's multiple choice, once the route has refused an index that
+// names no option.
+function gradeMultipleChoice(options, correctAnswer, selectedKey) {
+  const correct = correctAnswerKey(correctAnswer);
+  const views = optionKeysOf(options).map((key) => ({ key, correct: key === correct }));
+  return gradeChoice(views, [selectedKey]).correct;
+}
+
+// The answer check's fill-in-the-blank: the canonical answer plus the others.
+// gradable says there was something to compare, which is when the model may
+// look again at a mismatch.
+function matchFillInTheBlank(question, answerText) {
+  const others = Array.isArray(question.acceptableAnswers) ? question.acceptableAnswers : [];
+  return matchTextAnswer(answerText, [question.correctAnswer, ...others]);
+}
+
 module.exports = {
   checkGeneratedMultipleChoiceOptions,
   checkGeneratedMultipleAnswerOptions,
@@ -106,4 +142,7 @@ module.exports = {
   checkMultipleAnswerAnswers,
   shuffledValues,
   seededOrder,
+  gradeLetters,
+  gradeMultipleChoice,
+  matchFillInTheBlank,
 };
