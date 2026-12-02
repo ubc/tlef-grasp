@@ -24,7 +24,10 @@ jest.mock('../../src/utils/course-access', () => ({
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn(),
   isAppAdministrator: jest.fn(),
+  // TAs carry a staff affiliation from their promotion.
+  isStaff: jest.fn(async (user) => user.role !== 'faculty'),
 }));
+jest.mock('../../src/services/user', () => ({ getUserById: jest.fn().mockResolvedValue(null) }));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn() }));
 jest.mock('../../src/services/user-course', () => ({ getUserCourseMembership: jest.fn(), isUserInCourse: jest.fn() }));
@@ -230,9 +233,10 @@ describe('who may import', () => {
     const response = await post('/preview', TA).field('courseId', COURSE_ID).attach('file', ZIP_BYTES, 'export.zip');
 
     expect(response.status).toBe(403);
+    // The first permission check (the co-instructor wrapper) now judges TAs
+    // by their own map too, so it is the one that refuses.
     expect(response.body).toEqual({
-      success: false,
-      error: 'Your TA role does not include access to this feature in this course.',
+      error: "You don't have permission to perform this action in this course.",
     });
     expect(importService.previewCanvasImport).not.toHaveBeenCalled();
   });

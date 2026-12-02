@@ -18,41 +18,23 @@
  * req.user is loaded fresh each time (middleware/session-user.js).
  */
 
-const { isFaculty, isStaff, isAppAdministrator, parseAffiliations } = require('./auth');
-const { getUserCourseMembership } = require('../services/user-course');
-const { getUserById } = require('../services/user');
-
-const TA_COURSE_ROLE = 'ta';
+const { parseAffiliations } = require('./auth');
+const { TA_COURSE_ROLE, getCourseStaffRole } = require('./course-permissions');
 
 /**
  * Whether the user may exercise staff-level powers (upload materials,
  * generate objectives/questions, edit drafts) inside a specific course.
  * App administrators always may. Everyone else must be a member of the course:
  * faculty members may, staff-affiliated members may, and promoted TAs
- * additionally need the 'ta' course role on that membership.
+ * additionally need the 'ta' course role on that membership. The rules live
+ * in getCourseStaffRole (utils/course-permissions.js).
  * @param {Object} user - Authenticated user (req.user)
  * @param {string|ObjectId} courseId - Course the action targets
  * @returns {Promise<boolean>}
  */
 async function hasStaffAccessInCourse(user, courseId) {
-  if (!user || !courseId) return false;
-
-  if (await isAppAdministrator(user)) return true;
-  const userIsFaculty = await isFaculty(user);
-  if (!userIsFaculty && !(await isStaff(user))) return false;
-
-  // Membership first, faculty included: being an instructor somewhere is not
-  // access to someone else's course.
-  const userId = user._id || user.id;
-  const membership = await getUserCourseMembership(userId, courseId);
-  if (!membership) return false;
-  if (userIsFaculty) return true;
-  if (membership.courseRole === TA_COURSE_ROLE) return true;
-
-  // Staff member without a TA designation here: SAML staff keep course-wide
-  // staff access, promoted TAs are ordinary students outside their TA course.
-  const dbUser = await getUserById(userId);
-  return !dbUser?.staffViaTaPromotion;
+  const { role } = await getCourseStaffRole(user, courseId);
+  return role !== null;
 }
 
 /**

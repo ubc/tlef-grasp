@@ -1,5 +1,8 @@
+// Everyone here is faculty; utils/course-permissions.js covers other roles.
 jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
+  isFaculty: jest.fn(),
+  isStaff: jest.fn(),
 }));
 
 jest.mock('../../src/services/course', () => ({
@@ -11,13 +14,17 @@ jest.mock('../../src/services/settings', () => ({
 }));
 
 jest.mock('../../src/services/user-course', () => ({
-  isUserInCourse: jest.fn(),
+  getUserCourseMembership: jest.fn(),
 }));
 
-const { isAppAdministrator } = require('../../src/utils/auth');
+jest.mock('../../src/services/user', () => ({
+  getUserById: jest.fn(),
+}));
+
+const { isAppAdministrator, isFaculty, isStaff } = require('../../src/utils/auth');
 const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
-const { isUserInCourse } = require('../../src/services/user-course');
+const { getUserCourseMembership } = require('../../src/services/user-course');
 const {
   PERMISSION_KEYS,
   assertCoInstructorPermission,
@@ -30,7 +37,9 @@ describe('co-instructor permission utilities', () => {
     isAppAdministrator.mockResolvedValue(false);
     getCourseById.mockResolvedValue({ _id: 'course-1', owner: 'owner-1' });
     settingsService.getSettings.mockResolvedValue({});
-    isUserInCourse.mockResolvedValue(true);
+    isFaculty.mockResolvedValue(true);
+    isStaff.mockResolvedValue(false);
+    getUserCourseMembership.mockResolvedValue({ courseId: 'course-1' });
   });
 
   it('denies missing users or missing course IDs before loading course settings', async () => {
@@ -95,21 +104,21 @@ describe('co-instructor permission utilities', () => {
   // A non-member used to pass (an absent permission map means "allowed"),
   // which made the check unsafe wherever a handler forgot course access.
   it('refuses anyone who is not a member of the course', async () => {
-    isUserInCourse.mockResolvedValue(false);
+    getUserCourseMembership.mockResolvedValue(null);
 
     await expect(
       hasCoInstructorPermission({ _id: 'outsider-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(false);
-    expect(isUserInCourse).toHaveBeenCalledWith('outsider-1', 'course-1');
+    expect(getUserCourseMembership).toHaveBeenCalledWith('outsider-1', 'course-1');
   });
 
-  it('lets the owner through without a membership lookup', async () => {
-    isUserInCourse.mockResolvedValue(false);
+  it('lets the owner through even without a membership', async () => {
+    getUserCourseMembership.mockResolvedValue(null);
 
     await expect(
       hasCoInstructorPermission({ _id: 'owner-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(true);
-    expect(isUserInCourse).not.toHaveBeenCalled();
+    expect(settingsService.getSettings).not.toHaveBeenCalled();
   });
 
   it('recognizes only app administrators and owners as course managers', async () => {

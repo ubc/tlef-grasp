@@ -1,0 +1,30 @@
+{
+  "$comment": "Every course permission in GRASP (issue #80). Read by the server (src/utils/course-permissions.js) and, later, by the client. `roles` lists the course roles that may ever hold the key; the course owner and app administrators always hold every key and are not listed. A key is on by default for each listed role unless `defaultOff` names that role. Stored keys keep their existing names (courseMaterials, questionBank, ...) because course settings and TA memberships already hold maps keyed by them.",
+  "roles": ["instructor", "staff", "ta"],
+  "permissions": [
+    { "key": "dashboard", "roles": ["instructor", "staff", "ta"], "description": "View the instructor dashboard." },
+    { "key": "courseMaterials", "roles": ["instructor", "staff", "ta"], "description": "Upload and manage course source materials." },
+    { "key": "questionGeneration", "roles": ["instructor", "staff", "ta"], "description": "Generate objectives and questions with AI." },
+    { "key": "questionBank", "roles": ["instructor", "staff", "ta"], "description": "View and edit draft questions." },
+    { "key": "quizzes", "roles": ["instructor", "staff"], "description": "View the course quizzes." },
+    { "key": "createQuiz", "roles": ["instructor", "staff"], "description": "Create, edit, publish and delete quizzes." },
+    { "key": "quizScores", "roles": ["instructor", "staff"], "description": "View student quiz scores and attempts." },
+    { "key": "questionFlags", "roles": ["instructor", "staff"], "description": "Review and resolve student question flags." },
+    { "key": "users", "roles": ["instructor", "staff"], "description": "View the course roster." },
+    { "key": "mySections", "roles": ["instructor", "staff"], "description": "View the sections linked to the course." },
+    { "key": "settings", "roles": ["instructor", "staff"], "description": "Open course settings, prompts and the invite code." },
+    { "key": "approveQuestions", "roles": ["instructor"], "description": "Approve questions for use in quizzes." },
+    { "key": "deleteQuestions", "roles": ["instructor"], "description": "Delete questions and objectives." },
+    { "key": "shiftDeadlines", "roles": ["instructor"], "description": "Shift quiz deadlines in bulk." },
+    { "key": "analytics", "roles": ["instructor"], "description": "View course analytics." },
+    { "key": "manageRoster", "roles": ["instructor"], "description": "Add and remove people in the course." },
+    { "key": "manageTaRoles", "roles": ["instructor"], "description": "Promote and demote TAs and set their permissions." },
+    { "key": "manageSections", "roles": ["instructor"], "description": "Add, link and recycle course sections." },
+    { "key": "enrollmentCode", "roles": ["instructor"], "description": "View and regenerate the invite code." },
+    { "key": "accessLog", "roles": ["instructor"], "description": "View the course access history." },
+    { "key": "editGenerationSettings", "roles": [], "description": "Change reasoning effort and auto-fix for generation." },
+    { "key": "managePermissions", "roles": [], "description": "Change permission defaults and per-person permissions." },
+    { "key": "removeInstructors", "roles": [], "description": "Remove another instructor from the course." },
+    { "key": "archiveCourse", "roles": [], "description": "Archive and unarchive the course." }
+  ]
+}
