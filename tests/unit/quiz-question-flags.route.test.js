@@ -21,7 +21,11 @@ jest.mock("../../src/utils/auth", () => ({
   isFaculty: jest.fn(),
   isAppAdministrator: jest.fn(),
   isStudent: jest.fn(),
+  isStaff: jest.fn().mockResolvedValue(false),
 }));
+// Instructors and staff read the course"s permission defaults from settings.
+jest.mock("../../src/services/settings", () => ({ getSettings: jest.fn().mockResolvedValue({}) }));
+
 jest.mock("../../src/utils/course-access", () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));

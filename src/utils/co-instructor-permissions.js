@@ -1,21 +1,17 @@
 /**
- * Co-instructor permission enforcement (backend, Tier 1: writes/actions).
+ * Co-instructor permission checks (backend).
  *
- * Mirrors the client's useCoInstructorAccess: the course owner and app
- * administrators always have full access. Anyone else must be a member of the
- * course (a non-member is refused, so this check is safe on its own); a member
- * is allowed unless the owner has explicitly turned the permission off (stored in
- * course settings under coInstructorPermissions). An absent map or key means
- * "allowed", so the default is full access and existing co-instructors are
- * unaffected until an owner restricts something.
+ * Thin wrappers over utils/course-permissions.js, which decides every course
+ * permission for every role (issue #80). The co-instructor map the owner edits
+ * in Settings (course settings `coInstructorPermissions`) is the course
+ * default for instructors and staff there; owners and app administrators are
+ * never restricted, and TAs are judged by their own map instead.
  *
- * Keep the keys here in sync with client/src/lib/permissions.js.
+ * New code should call hasCoursePermission / assertCoursePermission directly.
  */
 
 const { isAppAdministrator } = require('./auth');
-const { getCourseById } = require('../services/course');
-const settingsService = require('../services/settings');
-const { isUserInCourse } = require('../services/user-course');
+const { hasCoursePermission, isCourseOwner } = require('./course-permissions');
 
 const PERMISSION_KEYS = {
   COURSE_MATERIALS: 'courseMaterials',
@@ -33,25 +29,7 @@ const PERMISSION_KEYS = {
  * @returns {Promise<boolean>}
  */
 async function hasCoInstructorPermission(user, courseId, key) {
-  if (!user || !courseId) return false;
-
-  // App administrators always have full access.
-  if (await isAppAdministrator(user)) return true;
-
-  const course = await getCourseById(courseId);
-  if (!course) return false;
-
-  // The course owner always has full access.
-  const userId = String(user._id || user.id || '');
-  if (course.owner && String(course.owner) === userId) return true;
-
-  // Nobody outside the course, whatever their affiliation.
-  if (!(await isUserInCourse(userId, courseId))) return false;
-
-  // Otherwise this is a co-instructor: allowed unless explicitly turned off.
-  const settings = await settingsService.getSettings(courseId);
-  const permissions = settings?.coInstructorPermissions || {};
-  return permissions[key] !== false;
+  return hasCoursePermission(user, courseId, key);
 }
 
 /**
@@ -63,10 +41,7 @@ async function hasCoInstructorPermission(user, courseId, key) {
 async function isCourseManager(user, courseId) {
   if (!user || !courseId) return false;
   if (await isAppAdministrator(user)) return true;
-  const course = await getCourseById(courseId);
-  if (!course) return false;
-  const userId = String(user._id || user.id || '');
-  return !!(course.owner && String(course.owner) === userId);
+  return isCourseOwner(user, courseId);
 }
 
 /**

@@ -12,6 +12,17 @@ jest.mock('../../src/services/user-course', () => ({
   getUserCourseMembership: jest.fn(),
 }));
 
+// Non-TA staff are judged against the course's defaults, which need these.
+jest.mock('../../src/services/course', () => ({
+  getCourseById: jest.fn().mockResolvedValue({ _id: 'course-1', owner: 'owner-1' }),
+}));
+jest.mock('../../src/services/settings', () => ({
+  getSettings: jest.fn().mockResolvedValue({}),
+}));
+jest.mock('../../src/services/user', () => ({
+  getUserById: jest.fn().mockResolvedValue(null),
+}));
+
 const { getUserCourseMembership } = require('../../src/services/user-course');
 const {
   TA_PERMISSION_KEYS,

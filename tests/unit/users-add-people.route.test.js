@@ -30,6 +30,9 @@ jest.mock('../../src/services/user-course', () => {
   };
 });
 
+// Instructors and staff read the course's permission defaults from settings.
+jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn().mockResolvedValue({}) }));
+
 jest.mock('../../src/services/user', () => ({
   searchUsersNotInCourse: jest.fn(),
   getUserById: jest.fn(),
