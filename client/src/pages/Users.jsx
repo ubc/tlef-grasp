@@ -13,7 +13,7 @@ import AddPeoplePanel from "./users/AddPeoplePanel";
 import AccessHistory from "./users/AccessHistory";
 import RoleBadge from "./users/RoleBadge";
 import { useMyCourseSections } from "../hooks/useSections";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { getUserRole } from "../lib/utils";
 import { useToast } from "../components/ui/Toast";
 import { ConfirmModal } from "../components/ui/Modal";
@@ -85,10 +85,13 @@ function getCourseRole(user) {
 
 export default function Users() {
   const showToast = useToast();
-  const { user: currentUser, isFaculty } = useCurrentUser();
+  const { user: currentUser } = useCurrentUser();
   const courseId = useSelectedCourseId();
+  const { can } = useCoursePermissions();
+  const canManageRoster = can("manageRoster");
+  const canManageTaRoles = can("manageTaRoles");
   // Only the course owner (or an app administrator) may remove instructors.
-  const { fullAccess } = useCoInstructorAccess();
+  const canRemoveInstructors = can("removeInstructors");
 
   const [sectionFilter, setSectionFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -175,7 +178,7 @@ export default function Users() {
       <h1 className="mb-6 text-2xl font-bold text-ink">Course Users</h1>
 
       {/* Manual access grants (issue #115): instructors only */}
-      {isFaculty && <AddPeoplePanel courseId={courseId} />}
+      {canManageRoster && <AddPeoplePanel courseId={courseId} />}
 
       {/* Users in course */}
       <section className="mb-8 rounded-2xl bg-white p-6 shadow-sm">
@@ -265,12 +268,12 @@ export default function Users() {
                     const role = getCourseRole(user);
                     const isCurrentUser = userId === currentUserId;
                     const canRemove =
-                      isFaculty && !isCurrentUser && (role !== "faculty" || fullAccess);
+                      canManageRoster && !isCurrentUser && (role !== "faculty" || canRemoveInstructors);
                     // Anyone but an instructor can hold the TA role: students,
                     // and staff whose Workday affiliation is not a reliable
                     // signal of TA work.
                     const canChangeCourseRole =
-                      isFaculty &&
+                      canManageTaRoles &&
                       !isCurrentUser &&
                       (role === "student" || role === "staff" || role === "ta");
                     const showActions = canChangeCourseRole || canRemove;
@@ -428,7 +431,7 @@ export default function Users() {
         )}
       </section>
 
-      {isFaculty && <AccessHistory courseId={courseId} />}
+      {can("accessLog") && <AccessHistory courseId={courseId} />}
 
       <ConfirmModal
         open={!!roleChangeTarget}

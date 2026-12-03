@@ -91,77 +91,11 @@ function buildApp(user) {
   return app;
 }
 
-// Effective TA permission map when nothing has been restricted (the default).
-// Someone the TA layer does not restrict (not a TA in this course).
-const FULL_TA_PERMISSIONS = {
-  dashboard: true,
-  courseMaterials: true,
-  questionGeneration: true,
-  questionBank: true,
-  quizzes: true,
-  quizScores: true,
-  questionFlags: true,
-  users: true,
-  mySections: true,
-};
-
-// A freshly promoted TA: every page TAs can be granted, and nothing else.
-const NEW_TA_PERMISSIONS = {
-  dashboard: true,
-  courseMaterials: true,
-  questionGeneration: true,
-  questionBank: true,
-  quizzes: false,
-  quizScores: false,
-  questionFlags: false,
-  users: false,
-  mySections: false,
-};
-
 const promoteUrl = `/api/users/course/${COURSE_ID}/promote`;
 const demoteUrl = `/api/users/course/${COURSE_ID}/demote`;
-const accessUrl = `/api/users/course/${COURSE_ID}/access`;
 
 afterEach(() => {
   jest.clearAllMocks();
-});
-
-describe('GET /api/users/course/:courseId/access', () => {
-  it('grants instructor access in the course where the user is a TA', async () => {
-    userCourseService.getUserCourseMembership.mockResolvedValue({
-      userId: 'ta-1',
-      courseId: COURSE_ID,
-      courseRole: 'ta',
-    });
-
-    const res = await request(buildApp(taUser)).get(accessUrl);
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      success: true,
-      hasStaffAccess: true,
-      role: 'ta',
-      taPermissions: NEW_TA_PERMISSIONS,
-    });
-  });
-
-  it('resolves the same promoted account as a student in another course', async () => {
-    userCourseService.getUserCourseMembership.mockResolvedValue({
-      userId: 'ta-1',
-      courseId: COURSE_ID,
-    });
-    userService.getUserById.mockResolvedValue(taUser);
-
-    const res = await request(buildApp(taUser)).get(accessUrl);
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      success: true,
-      hasStaffAccess: false,
-      role: 'student',
-      taPermissions: FULL_TA_PERMISSIONS,
-    });
-  });
 });
 
 describe('GET /api/users/course/:courseId', () => {

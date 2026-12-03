@@ -5,7 +5,7 @@ import {
   useUpdateQuizQuestionFlagStatus,
 } from "../hooks/useQuizQuestionFlags";
 import { useUpdateQuestion } from "../hooks/useQuestions";
-import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { useToast } from "../components/ui/Toast";
 import { formatDateTime } from "../lib/format";
 import QuestionEditModal from "./question-bank/QuestionEditModal";
@@ -16,7 +16,7 @@ const STATUSES = ["pending", "reviewed", "resolved", "dismissed"];
 export default function QuestionFlags() {
   const courseId = useSelectedCourseId();
   const showToast = useToast();
-  const { isFaculty } = useCurrentUser();
+  const canApprove = useCoursePermissions().can("approveQuestions");
   const [statusFilter, setStatusFilter] = useState("pending");
   const [editTarget, setEditTarget] = useState(null);
   const { flags, isPending } = useCourseQuizQuestionFlags(courseId);
@@ -32,9 +32,9 @@ export default function QuestionFlags() {
       showToast(variables?.errorMessage || error.message || "Failed to update question", "error"),
   });
 
-  // Staff cannot edit approved questions; faculty can edit everything.
+  // Editing an approved question needs the approve permission.
   const canEditQuestion = (flag) =>
-    isFaculty || (flag.questionStatus || "Draft").toLowerCase() !== "approved";
+    canApprove || (flag.questionStatus || "Draft").toLowerCase() !== "approved";
 
   const toggleApproval = (flag, approve) => {
     updateQuestion.mutate({
@@ -137,7 +137,7 @@ export default function QuestionFlags() {
                       {canEditQuestion(flag) ? "View / Edit question" : "View question"}
                     </button>
 
-                    {isFaculty && (
+                    {canApprove && (
                       <>
                         {(flag.questionStatus || "").toLowerCase() === "approved" ? (
                           <button

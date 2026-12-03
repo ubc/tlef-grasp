@@ -1,8 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useCourseAccess } from "../hooks/useCourseAccess";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
-import { useTaAccess } from "../hooks/useTaAccess";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { useAppStore } from "../stores/appStore";
 
 const ROLE_RANK = { student: 1, ta: 2, staff: 2, faculty: 3 };
@@ -57,26 +56,15 @@ export function RequireRole({ min }) {
   return <Outlet />;
 }
 
-// Requires the co-instructor to have the given permission for the selected
-// course. The owner and app admins always pass. A restricted co-instructor who
-// reaches a gated URL directly is bounced to their dashboard.
-export function RequirePermission({ permission }) {
-  const { can, isLoading } = useCoInstructorAccess();
+// Requires the given course permission key in the selected course, as the
+// server resolved it for this user's role (owner, co-instructor, staff, TA or
+// administrator). Someone who reaches a closed page directly is sent to their
+// first page that is still open, or to their student dashboard when none is.
+export function RequireCoursePermission({ permission }) {
+  const { can, firstAllowedPath, isLoading } = useCoursePermissions();
 
   if (isLoading) return <FullPageSpinner />;
-  if (!can(permission)) return <Navigate to="/dashboard" replace />;
-  return <Outlet />;
-}
-
-// Requires the TA to hold the given capability for the selected course.
-// Faculty and genuine staff always pass. A restricted TA who reaches a gated
-// URL directly is bounced to their first still-allowed instructor page (or
-// their student dashboard when nothing is left).
-export function RequireTaPermission({ permission }) {
-  const { canTa, firstAllowedPath, isLoading } = useTaAccess();
-
-  if (isLoading) return <FullPageSpinner />;
-  if (!canTa(permission)) return <Navigate to={firstAllowedPath()} replace />;
+  if (!can(permission)) return <Navigate to={firstAllowedPath()} replace />;
   return <Outlet />;
 }
 

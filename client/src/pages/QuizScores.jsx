@@ -7,7 +7,7 @@ import Pagination from "../components/ui/Pagination";
 import ScoreBadge from "./quiz-scores/ScoreBadge";
 import StudentReviewModal from "./quiz-scores/StudentReviewModal";
 import GradeExportModal from "./quiz-scores/GradeExportModal";
-import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { CalmSpinner } from "../components/ui/progress";
 
 const ITEMS_PER_PAGE = 15;
@@ -28,7 +28,7 @@ export default function QuizScores() {
   const [review, setReview] = useState(null);
   const [gradeExportOpen, setGradeExportOpen] = useState(false);
   // The grade CSV is for instructors and admins only, not TAs (#126).
-  const { isFaculty } = useCurrentUser();
+  const canExportGrades = useCoursePermissions().can("gradeExport");
 
   const { quizzes } = useCourseQuizzes(courseId);
   const { sections: courseSections } = useVisibleCourseSections(courseId);
@@ -83,7 +83,7 @@ export default function QuizScores() {
     <div className="mx-auto max-w-6xl p-4 md:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">Quiz Scores</h1>
-        {isFaculty && courseSections.length > 0 && (
+        {canExportGrades && courseSections.length > 0 && (
           <button
             type="button"
             onClick={() => setGradeExportOpen(true)}

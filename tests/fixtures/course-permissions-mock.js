@@ -63,6 +63,15 @@ function create() {
   const courseRoleFor = async (req, courseId) =>
     courseId ? roleOf(req?.user).role : null;
 
+  const coursePermissionsFor = async (req, courseId) => {
+    const { role, layer } = courseId ? roleOf(req?.user) : { role: null, layer: {} };
+    const permissions = {};
+    for (const key of actual.PERMISSION_KEYS) {
+      permissions[key] = actual.resolvePermission(role, key, [layer]);
+    }
+    return { role, permissions };
+  };
+
   const assertCoursePermission = async (req, res, courseId, key, message) => {
     if (decide(req?.user, courseId, key)) return true;
     res.status(403).json({
@@ -91,6 +100,7 @@ function create() {
     canInCourse,
     hasCoursePermission,
     courseRoleFor,
+    coursePermissionsFor,
     assertCoursePermission,
     requireCoursePermission,
   };

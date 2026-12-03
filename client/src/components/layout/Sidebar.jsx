@@ -4,11 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useCourseAccess } from "../../hooks/useCourseAccess";
 import { useMyCourses, useArchivedCourses } from "../../hooks/useCourses";
-import { useCoInstructorAccess } from "../../hooks/useCoInstructorAccess";
-import { useTaAccess } from "../../hooks/useTaAccess";
+import { useCoursePermissions } from "../../hooks/useCoursePermissions";
 import { useAppStore } from "../../stores/appStore";
 import { useToast } from "../ui/Toast";
-import { PATH_PERMISSION, TA_PATH_PERMISSION } from "../../lib/permissions";
+import { PATH_PERMISSION } from "../../lib/permissions";
 import { resolveCourseSelection } from "../../lib/courseSelection";
 import { stripCourseScopedParams } from "../../lib/courseScopedParams";
 import { periodLabel } from "../../lib/academicPeriod";
@@ -25,7 +24,7 @@ const INSTRUCTOR_ITEMS = [
   { to: "/quizzes", icon: "fa-clipboard-list", label: "Quizzes" },
   { to: "/quiz-scores", icon: "fa-chart-bar", label: "Quiz Scores" },
   { to: "/question-flags", icon: "fa-flag", label: "Question Flags" },
-  { to: "/analytics", icon: "fa-chart-line", label: "Analytics", facultyOnly: true },
+  { to: "/analytics", icon: "fa-chart-line", label: "Analytics" },
 ];
 
 const INSTRUCTOR_MANAGEMENT_ITEMS = [
@@ -197,8 +196,7 @@ export default function Sidebar({ open = false, onClose }) {
   const closeButtonRef = useRef(null);
   const { isStudent, user } = useCurrentUser();
   const { hasStaffAccess, role: courseRole } = useCourseAccess();
-  const { can } = useCoInstructorAccess();
-  const { canTa } = useTaAccess();
+  const { can } = useCoursePermissions();
   const { currentRole, setCurrentRole, selectedCourse, setSelectedCourse } =
     useAppStore();
   const navigate = useNavigate();
@@ -211,15 +209,9 @@ export default function Sidebar({ open = false, onClose }) {
   const studentItems =
     isStudent && !selectedCourse ? STUDENT_ITEMS.slice(0, 1) : STUDENT_ITEMS;
 
-  // Hide instructor links a co-instructor isn't permitted to see, and links a
-  // TA's per-course permission map withholds (canTa is all-true for non-TAs).
-  const instructorItems = INSTRUCTOR_ITEMS.filter((item) => {
-    if (item.facultyOnly && courseRole !== "faculty") return false;
-    const permission = PATH_PERMISSION[item.to];
-    if (permission && !can(permission)) return false;
-    const taPermission = TA_PATH_PERMISSION[item.to];
-    return !taPermission || canTa(taPermission);
-  });
+  // Show only the pages this user's course permissions open.
+  const canOpen = (item) => can(PATH_PERMISSION[item.to]);
+  const instructorItems = INSTRUCTOR_ITEMS.filter(canOpen);
 
   const handleRoleSwitch = () => {
     const nextRole = currentRole === "instructor" ? "student" : "instructor";
@@ -275,7 +267,7 @@ export default function Sidebar({ open = false, onClose }) {
           >
             <i className="fas fa-user-circle text-lg text-white/90" />
           </Link>
-          {hasStaffAccess && can("settings") && canTa("settings") && (
+          {hasStaffAccess && can("settings") && (
             <Link
               to="/settings"
               className="relative flex h-[45px] w-[45px] items-center justify-center rounded-full bg-white/10 transition-all hover:-translate-y-0.5 hover:bg-white/20"
@@ -317,16 +309,13 @@ export default function Sidebar({ open = false, onClose }) {
                 Management
               </p>
               <ul>
-                {INSTRUCTOR_MANAGEMENT_ITEMS.filter((item) => {
-                  const taPermission = TA_PATH_PERMISSION[item.to];
-                  return !taPermission || canTa(taPermission);
-                }).map((item) => (
+                {INSTRUCTOR_MANAGEMENT_ITEMS.filter(canOpen).map((item) => (
                   <NavItem key={item.to} {...item} />
                 ))}
-                {hasStaffAccess && canTa("users") && (
+                {hasStaffAccess && can("users") && (
                   <NavItem to="/users" icon="fa-users" label="Users" />
                 )}
-                {can("settings") && canTa("settings") && (
+                {can("settings") && (
                   <NavItem to="/settings" icon="fa-cog" label="Settings" />
                 )}
               </ul>

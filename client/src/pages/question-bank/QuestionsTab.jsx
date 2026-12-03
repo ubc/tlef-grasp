@@ -416,7 +416,7 @@ function ReassignObjectiveModal({ open, question, objectives, onClose, onConfirm
   );
 }
 
-export default function QuestionsTab({ courseId, isFaculty }) {
+export default function QuestionsTab({ courseId, isFaculty, canApprove, canDelete }) {
   const showToast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { questions, quizzes, objectives, isPending } = useQuestionBankData(courseId);
@@ -462,9 +462,9 @@ export default function QuestionsTab({ courseId, isFaculty }) {
   const [reasonDrafts, setReasonDrafts] = useState({});
   const [savingReasonId, setSavingReasonId] = useState(null);
 
-  // Staff cannot edit approved questions; faculty can edit everything
+  // Editing an approved question needs the approve permission.
   const canEditQuestion = (question) =>
-    isFaculty || (question.status || "Draft").toLowerCase() !== "approved";
+    canApprove || (question.status || "Draft").toLowerCase() !== "approved";
 
   /* ------------------------------ Mutations ------------------------------ */
 
@@ -531,9 +531,9 @@ export default function QuestionsTab({ courseId, isFaculty }) {
     onError: (error) => showToast(error.message || "Failed to add questions to the quiz", "error"),
   });
 
-  const requireFaculty = (action) => {
-    if (!isFaculty) {
-      showToast(`Only faculty can ${action}`, "error");
+  const requirePermission = (allowed, action) => {
+    if (!allowed) {
+      showToast(`You don't have permission to ${action} in this course.`, "error");
       return false;
     }
     return true;
@@ -544,21 +544,21 @@ export default function QuestionsTab({ courseId, isFaculty }) {
     if (ids.length === 0) return;
 
     if (action === "approve") {
-      if (!requireFaculty("bulk approve questions")) return;
+      if (!requirePermission(canApprove, "approve questions")) return;
       bulkUpdateMutation.mutate({
         questionIds: ids,
         updates: { status: "Approved" },
         label: "Approved",
       });
     } else if (action === "unapprove") {
-      if (!requireFaculty("bulk unapprove questions")) return;
+      if (!requirePermission(canApprove, "unapprove questions")) return;
       bulkUpdateMutation.mutate({
         questionIds: ids,
         updates: { status: "Draft" },
         label: "Unapproved",
       });
     } else if (action === "flag") {
-      if (!requireFaculty("bulk flag questions")) return;
+      if (!requirePermission(isFaculty, "flag questions")) return;
       const firstQuestion = questions.find((q) => q.id === ids[0]);
       const shouldFlag = !firstQuestion?.flagged;
       bulkUpdateMutation.mutate({
@@ -570,7 +570,7 @@ export default function QuestionsTab({ courseId, isFaculty }) {
   };
 
   const bulkDelete = () => {
-    if (!requireFaculty("delete questions")) return;
+    if (!requirePermission(canDelete, "delete questions")) return;
     if (selectedIds.size === 0) return;
     setConfirmBulkDelete(true);
   };
@@ -957,7 +957,7 @@ export default function QuestionsTab({ courseId, isFaculty }) {
                             <i className="fas fa-eye" />
                             {canEdit ? "View/Edit" : "View Only"}
                           </button>
-                          {isFaculty &&
+                          {canApprove &&
                             (question.orphaned ? (
                               <button
                                 type="button"
