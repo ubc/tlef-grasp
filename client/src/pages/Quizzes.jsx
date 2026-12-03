@@ -7,8 +7,7 @@ import {
   useDeleteQuiz,
 } from "../hooks/useQuizzes";
 import { useMyCourseSections } from "../hooks/useSections";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
-import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { downloadQuizExport } from "../lib/exports";
 import { useToast } from "../components/ui/Toast";
 import { ConfirmModal } from "../components/ui/Modal";
@@ -32,12 +31,9 @@ export default function Quizzes() {
   const showToast = useToast();
   const courseId = useSelectedCourseId();
 
-  const { can } = useCoInstructorAccess();
+  const { can } = useCoursePermissions();
   const canCreate = can("createQuiz");
-  // The shift endpoint is faculty-only.
-  const { isFaculty: canShift } = useCurrentUser();
-  // Co-instructors can always schedule existing quizzes (Manage tab); creating
-  // is a separate, owner-granted permission.
+  const canShift = can("shiftDeadlines");
   const tabs = canCreate ? TABS : TABS.filter((tab) => tab.id !== "create-quiz");
 
   const [activeTab, setActiveTab] = useState("manage-quizzes");

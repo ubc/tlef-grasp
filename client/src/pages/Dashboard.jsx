@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Calendar from "../components/Calendar";
 import { useCurrentUser } from "../hooks/useCurrentUser";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
-import { useTaAccess } from "../hooks/useTaAccess";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { useCourseQuizQuestionFlags } from "../hooks/useQuizQuestionFlags";
 import { useCourseMaterials } from "../hooks/useMaterials";
 import { isCanvasImportMaterial } from "../lib/materials";
@@ -12,14 +11,13 @@ import { useQuestions } from "../hooks/useQuestions";
 import { useCourseQuizzes, useQuizCalendar } from "../hooks/useQuizzes";
 import { useAppStore, useSelectedCourseId } from "../stores/appStore";
 
-// `permission` gates a card for co-instructors (null = always shown) and
-// `taPermission` gates it for promoted TAs, matching the sidebar/route gating
-// in useCoInstructorAccess and useTaAccess.
+// `permission` is the key that opens the card's page, matching the sidebar
+// and route guards.
 const QUICK_START_CARDS = [
-  { to: "/course-materials", icon: "fa-upload", label: "Upload Materials", permission: "courseMaterials", taPermission: "courseMaterials" },
-  { to: "/question-generation", icon: "fa-wand-magic-sparkles", label: "Generate Questions", permission: "questionGeneration", taPermission: "questionGeneration" },
-  { to: "/question-bank?tab=review", icon: "fa-book", label: "Quizzes", permission: "questionBank", taPermission: "questionBank" },
-  { to: "/users", icon: "fa-users", label: "Users", permission: null, taPermission: "users" },
+  { to: "/course-materials", icon: "fa-upload", label: "Upload Materials", permission: "courseMaterials" },
+  { to: "/question-generation", icon: "fa-wand-magic-sparkles", label: "Generate Questions", permission: "questionGeneration" },
+  { to: "/question-bank?tab=review", icon: "fa-book", label: "Quizzes", permission: "questionBank" },
+  { to: "/users", icon: "fa-users", label: "Users", permission: "users" },
 ];
 
 function FlaggedQuestionsCard() {
@@ -55,18 +53,18 @@ function FlaggedQuestionsCard() {
   );
 }
 
-// Course-building walkthrough. Steps a TA's permission map withholds are
+// Course-building walkthrough. Steps whose page this user can't open are
 // dropped (and renumbered); the guide disappears entirely when none remain.
 const GUIDE_STEPS = [
-  { taPermission: "courseMaterials", to: "/course-materials", title: "Upload course materials", body: "Add PDFs, documents, slides, text, or links. GRASP processes them for question generation; you can also paste text directly." },
-  { taPermission: "questionGeneration", to: "/question-generation", title: "Create objectives and questions", body: "Create objectives manually, use existing ones, or generate them from relevant material. Then choose objectives and Bloom’s levels, generate questions, review them, and save them to a quiz." },
-  { taPermission: "questionBank", to: "/question-bank", title: "Review the question bank", body: "Edit questions, approve or return drafts, filter by objective or quiz, and flag items that need attention. Review progress is also available by quiz." },
-  { taPermission: "users", to: "/users", title: "Add course users", body: "Add students and staff before students need access to quizzes." },
-  { taPermission: "quizzes", to: "/quizzes", title: "Publish quizzes", body: "Approve the questions you want students to see, then publish and schedule the quiz for the appropriate section." },
+  { permission: "courseMaterials", to: "/course-materials", title: "Upload course materials", body: "Add PDFs, documents, slides, text, or links. GRASP processes them for question generation; you can also paste text directly." },
+  { permission: "questionGeneration", to: "/question-generation", title: "Create objectives and questions", body: "Create objectives manually, use existing ones, or generate them from relevant material. Then choose objectives and Bloom’s levels, generate questions, review them, and save them to a quiz." },
+  { permission: "questionBank", to: "/question-bank", title: "Review the question bank", body: "Edit questions, approve or return drafts, filter by objective or quiz, and flag items that need attention. Review progress is also available by quiz." },
+  { permission: "users", to: "/users", title: "Add course users", body: "Add students and staff before students need access to quizzes." },
+  { permission: "quizzes", to: "/quizzes", title: "Publish quizzes", body: "Approve the questions you want students to see, then publish and schedule the quiz for the appropriate section." },
 ];
 
-function InstructorGuide({ canTa }) {
-  const steps = GUIDE_STEPS.filter((step) => canTa(step.taPermission));
+function InstructorGuide({ can }) {
+  const steps = GUIDE_STEPS.filter((step) => can(step.permission));
   if (steps.length === 0) return null;
 
   return (
@@ -93,8 +91,7 @@ function InstructorGuide({ canTa }) {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
-  const { can } = useCoInstructorAccess();
-  const { canTa } = useTaAccess();
+  const { can } = useCoursePermissions();
   const currentRole = useAppStore((state) => state.currentRole);
   const courseId = useSelectedCourseId();
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
@@ -103,11 +100,7 @@ export default function Dashboard() {
   const { questions, isPending: questionsPending } = useQuestions(courseId);
   const { quizzes, isPending: quizzesPending } = useCourseQuizzes(courseId);
   const calendarQuery = useQuizCalendar(courseId, calendarMonth);
-  const quickStartCards = QUICK_START_CARDS.filter(
-    (card) =>
-      (!card.permission || can(card.permission)) &&
-      (!card.taPermission || canTa(card.taPermission))
-  );
+  const quickStartCards = QUICK_START_CARDS.filter((card) => can(card.permission));
 
   // Faculty/staff viewing in student mode get the student dashboard (legacy behavior)
   useEffect(() => {
@@ -122,15 +115,15 @@ export default function Dashboard() {
     day: "numeric",
   });
   const progressLoading = materialsPending || objectivesPending || questionsPending || quizzesPending;
-  // Steps a TA's permission map withholds are dropped; the whole course-path
+  // Steps whose page this user can't open are dropped; the whole course-path
   // section disappears when none remain (e.g. a grader-only TA).
   const courseSteps = [
-    { title: "Upload", description: "Add notes, slides, files, or links.", to: "/course-materials", icon: "fa-upload", taPermission: "courseMaterials", complete: materials.some((material) => !isCanvasImportMaterial(material)) },
-    { title: "Create objectives", description: "Generate them from relevant material or add your own.", to: "/question-generation", icon: "fa-bullseye", taPermission: "questionGeneration", complete: objectives.length > 0 },
-    { title: "Generate questions", description: "Choose objectives and review the AI draft.", to: "/question-generation", icon: "fa-wand-magic-sparkles", taPermission: "questionGeneration", complete: questions.length > 0 },
-    { title: "Review", description: "Edit and approve questions in your bank.", to: "/question-bank", icon: "fa-clipboard-check", taPermission: "questionBank", complete: questions.length > 0 && questions.every((question) => String(question.status || "").toLowerCase() === "approved") },
-    { title: "Publish", description: "Share an approved quiz with students.", to: "/quizzes", icon: "fa-paper-plane", taPermission: "quizzes", complete: quizzes.some((quiz) => quiz.published) },
-  ].filter((step) => canTa(step.taPermission));
+    { title: "Upload", description: "Add notes, slides, files, or links.", to: "/course-materials", icon: "fa-upload", permission: "courseMaterials", complete: materials.some((material) => !isCanvasImportMaterial(material)) },
+    { title: "Create objectives", description: "Generate them from relevant material or add your own.", to: "/question-generation", icon: "fa-bullseye", permission: "questionGeneration", complete: objectives.length > 0 },
+    { title: "Generate questions", description: "Choose objectives and review the AI draft.", to: "/question-generation", icon: "fa-wand-magic-sparkles", permission: "questionGeneration", complete: questions.length > 0 },
+    { title: "Review", description: "Edit and approve questions in your bank.", to: "/question-bank", icon: "fa-clipboard-check", permission: "questionBank", complete: questions.length > 0 && questions.every((question) => String(question.status || "").toLowerCase() === "approved") },
+    { title: "Publish", description: "Share an approved quiz with students.", to: "/quizzes", icon: "fa-paper-plane", permission: "quizzes", complete: quizzes.some((quiz) => quiz.published) },
+  ].filter((step) => can(step.permission));
   const completedSteps = courseSteps.filter((step) => step.complete).length;
   const nextStep = courseSteps.find((step) => !step.complete);
   const pathHeading = progressLoading ? "Course progress" : completedSteps === courseSteps.length ? "Your course is ready" : completedSteps > 0 ? "Continue building your course" : "Build your first quiz";
@@ -171,7 +164,7 @@ export default function Dashboard() {
             </div>
             {nextStep ? (
               <Link to={nextStep.to} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">Continue: {nextStep.title}</Link>
-            ) : canTa("quizzes") ? (
+            ) : can("quizzes") ? (
               <Link to="/quizzes" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">Manage quizzes</Link>
             ) : null}
           </div>
@@ -189,7 +182,7 @@ export default function Dashboard() {
           <p className="mt-5 rounded-lg bg-primary/5 px-4 py-3 text-sm text-ink"><strong>Tip:</strong> AI only generates objectives from course-related content. If you already know your learning objectives, add them yourself and GRASP will preserve them.</p>
         </section>
         )}
-        <InstructorGuide canTa={canTa} />
+        <InstructorGuide can={can} />
       </div>
 
       {/* Right column */}
@@ -203,7 +196,7 @@ export default function Dashboard() {
             onMonthChange={setCalendarMonth}
             loading={calendarQuery.isPending}
           />
-          {canTa("quizzes") && calendarQuery.unscheduledQuizzes.length > 0 && (
+          {can("quizzes") && calendarQuery.unscheduledQuizzes.length > 0 && (
             <div className="mt-4 rounded-lg bg-warning/10 p-3 text-xs text-ink">
               <p className="font-semibold text-warning">
                 {calendarQuery.unscheduledQuizzes.length} published {calendarQuery.unscheduledQuizzes.length === 1 ? "quiz has" : "quizzes have"} no schedule for your sections
@@ -214,7 +207,7 @@ export default function Dashboard() {
             </div>
           )}
         </section>
-        {canTa("questionFlags") && <FlaggedQuestionsCard />}
+        {can("questionFlags") && <FlaggedQuestionsCard />}
       </div>
     </div>
   );

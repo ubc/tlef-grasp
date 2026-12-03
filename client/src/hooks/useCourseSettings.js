@@ -40,6 +40,9 @@ export function useSaveCourseSettings(courseId, options) {
       queryClient.invalidateQueries({
         queryKey: queryKeys.courseSettings(courseId),
       });
+      // Co-instructor permissions live in settings; the resolved map that
+      // drives nav and guards must follow.
+      queryClient.invalidateQueries({ queryKey: queryKeys.courseAccess(courseId) });
       options?.onSuccess?.(...args);
     },
   });

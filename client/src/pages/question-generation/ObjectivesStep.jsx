@@ -9,6 +9,7 @@ import {
 } from "../../hooks/useObjectives";
 import { useCourseMaterials } from "../../hooks/useMaterials";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCoursePermissions } from "../../hooks/useCoursePermissions";
 import Modal from "../../components/ui/Modal";
 import DeleteObjectiveModal from "../../components/DeleteObjectiveModal";
 import DeleteScopeModal from "../../components/DeleteScopeModal";
@@ -47,6 +48,7 @@ export default function ObjectivesStep({
   // Deleting a record from the database is a faculty action in the Question
   // Bank, so it is one here too — a TA still gets the page-only removal.
   const { isFaculty } = useCurrentUser();
+  const canDeleteQuestions = useCoursePermissions().can("deleteQuestions");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [search, setSearch] = useState("");
   // Checked-but-not-yet-added objectives, keyed by stringified _id. Discarded
@@ -872,7 +874,7 @@ export default function ObjectivesStep({
         isSubmitting={
           deleteObjectiveMutation.isPending || deleteGranularMutation.isPending
         }
-        canDeleteQuestions={isFaculty}
+        canDeleteQuestions={canDeleteQuestions}
       />
 
       {/* Granularization modal */}

@@ -1,71 +1,39 @@
-// Co-instructor permissions: the course owner (and app administrators) always
-// have full access. For any other instructor in the course, the owner can hide
-// specific dashboard areas/actions. Enforcement is purely client-side — these
-// are trusted instructor accounts, so we gate visibility, not the API.
+// Course permissions on the client. The server decides every key
+// (src/utils/course-permissions.js) and sends the resolved map from
+// GET /api/users/course/:courseId/access; the client only hides and shows
+// from that map, so it can never offer what the API would refuse.
 //
-// `path` permissions gate a sidebar link + its route; `path: null` permissions
-// gate an in-page action (e.g. creating a quiz). A permission is "enabled"
-// unless the stored map explicitly sets it to false, so the default is full
-// access and existing co-instructors are unaffected until an owner restricts.
+// shared/permission-catalog.json is the one list of keys and of the roles
+// that can ever hold each one. This file adds what only the client needs:
+// labels, icons and the page each key opens.
 
-export const CO_INSTRUCTOR_PERMISSIONS = [
-  {
-    key: "courseMaterials",
-    label: "Course Materials",
-    icon: "fa-upload",
-    path: "/course-materials",
-    description: "Upload and manage course source materials.",
-  },
-  {
-    key: "questionGeneration",
-    label: "Question Generation",
-    icon: "fa-wand-magic-sparkles",
-    path: "/question-generation",
-    description: "Generate questions from learning objectives with AI.",
-  },
-  {
-    key: "questionBank",
-    label: "Question Bank",
-    icon: "fa-book",
-    path: "/question-bank",
-    description: "View and manage the saved question library.",
-  },
-  {
-    key: "createQuiz",
-    label: "Create Quizzes",
-    icon: "fa-clipboard-list",
-    path: null,
-    description:
-      "Create new quizzes. Scheduling existing quizzes is always allowed.",
-  },
-  {
-    key: "settings",
-    label: "Settings",
-    icon: "fa-cog",
-    path: "/settings",
-    description:
-      "Open course settings, prompts, and the invite code. The Co-Instructor Permissions tab stays owner-only.",
-  },
-];
+import catalog from "../../../shared/permission-catalog.json" with { type: "json" };
 
-// Map a route path to the permission key that gates it (for nav + route guards).
-export const PATH_PERMISSION = CO_INSTRUCTOR_PERMISSIONS.reduce((map, perm) => {
-  if (perm.path) map[perm.path] = perm.key;
-  return map;
-}, {});
+export const PERMISSION_KEYS = catalog.permissions.map((perm) => perm.key);
 
-// TA permissions: instructors grant or withhold individual capabilities per
-// TA, per course. The map is stored on the TA's course membership and enforced
-// by the API (utils/ta-permissions.js on the server — keep keys in sync); the
-// client mirrors it to hide navigation and guard routes. A key missing from
-// the stored map means "allowed", so a freshly promoted TA has full access.
-// Settings is intentionally absent: TAs can never open course settings.
-//
-// TA_PERMISSIONS lists every instructor page that has a TA key. TAs can only
-// ever use the ones in TA_GRANTABLE_PERMISSION_KEYS below; the rest are closed
-// to them and not offered to the instructor.
+const ROLES_BY_KEY = Object.fromEntries(
+  catalog.permissions.map((perm) => [perm.key, perm.roles])
+);
 
-export const TA_PERMISSIONS = [
+// Whether a course role can ever hold a key. Owners and app administrators
+// hold every key.
+export const isOpenToRole = (role, key) => {
+  if (!ROLES_BY_KEY[key]) return false;
+  if (role === "owner" || role === "admin") return true;
+  return ROLES_BY_KEY[key].includes(role);
+};
+
+// The checker components use. While the access lookup is loading everything
+// is allowed, so navigation does not flicker; the API refuses anything that
+// turns out not to be. After that only keys the server sent as true pass.
+export const permissionChecker = ({ permissions, isLoading }) => (key) => {
+  if (!ROLES_BY_KEY[key]) return false;
+  if (isLoading) return true;
+  return permissions?.[key] === true;
+};
+
+// Instructor pages, in sidebar order, with the key that opens each one.
+export const PAGE_PERMISSIONS = [
   {
     key: "dashboard",
     label: "Dashboard",
@@ -118,6 +86,13 @@ export const TA_PERMISSIONS = [
     description: "Review student-reported question flags and their notes, and resolve them.",
   },
   {
+    key: "analytics",
+    label: "Analytics",
+    icon: "fa-chart-line",
+    path: "/analytics",
+    description: "View course analytics.",
+  },
+  {
     key: "users",
     label: "Users",
     icon: "fa-users",
@@ -132,30 +107,83 @@ export const TA_PERMISSIONS = [
     path: "/my-sections",
     description: "View the sections linked to this course.",
   },
+  {
+    key: "settings",
+    label: "Settings",
+    icon: "fa-cog",
+    path: "/settings",
+    description: "Open course settings, prompts, and the invite code.",
+  },
 ];
 
-// The pages a TA can be granted at all. An instructor may switch any of these
-// off for a TA; nothing outside this list can be switched on, and the API
-// refuses it too. Grant TAs a new page by adding its key here and in
-// TA_GRANTABLE_PERMISSION_KEYS in the server's utils/ta-permissions.js.
-export const TA_GRANTABLE_PERMISSION_KEYS = [
-  "dashboard",
-  "courseMaterials",
-  "questionGeneration",
-  "questionBank",
+// Map a route path to the key that opens it (for nav and route guards).
+export const PATH_PERMISSION = Object.fromEntries(
+  PAGE_PERMISSIONS.map((page) => [page.path, page.key])
+);
+
+// Where to send someone who reaches a page they can't open: their first
+// page that is still allowed, or the student dashboard when none is.
+export const firstAllowedPath = (can) =>
+  PAGE_PERMISSIONS.find((page) => can(page.key))?.path || "/student-dashboard";
+
+// Co-instructor permissions: what the course owner's Settings tab lets them
+// switch off for other instructors. The owner and app administrators always
+// have full access. A permission is on unless the stored map sets it to false.
+export const CO_INSTRUCTOR_PERMISSIONS = [
+  {
+    key: "courseMaterials",
+    label: "Course Materials",
+    icon: "fa-upload",
+    path: "/course-materials",
+    description: "Upload and manage course source materials.",
+  },
+  {
+    key: "questionGeneration",
+    label: "Question Generation",
+    icon: "fa-wand-magic-sparkles",
+    path: "/question-generation",
+    description: "Generate questions from learning objectives with AI.",
+  },
+  {
+    key: "questionBank",
+    label: "Question Bank",
+    icon: "fa-book",
+    path: "/question-bank",
+    description: "View and manage the saved question library.",
+  },
+  {
+    key: "createQuiz",
+    label: "Create Quizzes",
+    icon: "fa-clipboard-list",
+    path: null,
+    description:
+      "Create new quizzes. Scheduling existing quizzes is always allowed.",
+  },
+  {
+    key: "settings",
+    label: "Settings",
+    icon: "fa-cog",
+    path: "/settings",
+    description:
+      "Open course settings, prompts, and the invite code. The Co-Instructor Permissions tab stays owner-only.",
+  },
 ];
+
+// TA permissions: instructors switch individual pages on or off per TA, per
+// course. The map is stored on the TA's course membership. TAs can only ever
+// hold the keys the catalogue opens to them; nothing else can be switched on,
+// and the API refuses it too. Open a new page to TAs by adding "ta" to its
+// roles in shared/permission-catalog.json.
+export const TA_GRANTABLE_PERMISSION_KEYS = PERMISSION_KEYS.filter((key) =>
+  isOpenToRole("ta", key)
+);
 
 export const isTaGrantable = (key) => TA_GRANTABLE_PERMISSION_KEYS.includes(key);
 
 // What the instructor's TA-permissions editor offers.
-export const TA_GRANTABLE_PERMISSIONS = TA_PERMISSIONS.filter((perm) =>
-  isTaGrantable(perm.key)
+export const TA_GRANTABLE_PERMISSIONS = PAGE_PERMISSIONS.filter((page) =>
+  isTaGrantable(page.key)
 );
-
-export const TA_PATH_PERMISSION = TA_PERMISSIONS.reduce((map, perm) => {
-  if (perm.path) map[perm.path] = perm.key;
-  return map;
-}, {});
 
 const taPermissionMap = (allowedKeys) =>
   TA_GRANTABLE_PERMISSIONS.reduce((map, perm) => {

@@ -241,6 +241,21 @@ async function courseRoleFor(req, courseId) {
   return (await contextFor(req, courseId)).role;
 }
 
+/**
+ * Every key resolved for the request user in one course, cached like
+ * canInCourse. This is what the client is sent, so it hides and shows exactly
+ * what the API allows.
+ * @returns {Promise<{role: string|null, permissions: Object}>}
+ */
+async function coursePermissionsFor(req, courseId) {
+  const { role, layers } = req?.user && courseId
+    ? await contextFor(req, courseId)
+    : { role: null, layers: [] };
+  const permissions = {};
+  for (const key of PERMISSION_KEYS) permissions[key] = resolvePermission(role, key, layers);
+  return { role, permissions };
+}
+
 const REFUSED = "You don't have permission to do this in this course.";
 
 /**
@@ -295,6 +310,7 @@ module.exports = {
   getCoursePermissions,
   canInCourse,
   courseRoleFor,
+  coursePermissionsFor,
   assertCoursePermission,
   requireCoursePermission,
 };

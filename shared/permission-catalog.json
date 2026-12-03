@@ -1,5 +1,5 @@
 {
-  "$comment": "Every course permission in GRASP (issue #80). Read by the server (src/utils/course-permissions.js) and, later, by the client. `roles` lists the course roles that may ever hold the key; the course owner and app administrators always hold every key and are not listed. A key is on by default for each listed role unless `defaultOff` names that role. Stored keys keep their existing names (courseMaterials, questionBank, ...) because course settings and TA memberships already hold maps keyed by them.",
+  "$comment": "Every course permission in GRASP (issue #80). Read by the server (src/utils/course-permissions.js) and the client (client/src/lib/permissions.js). `roles` lists the course roles that may ever hold the key; the course owner and app administrators always hold every key and are not listed. A key is on by default for each listed role unless `defaultOff` names that role. Stored keys keep their existing names (courseMaterials, questionBank, ...) because course settings and TA memberships already hold maps keyed by them.",
   "roles": ["instructor", "staff", "ta"],
   "permissions": [
     { "key": "dashboard", "roles": ["instructor", "staff", "ta"], "description": "View the instructor dashboard." },

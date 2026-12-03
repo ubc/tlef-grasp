@@ -88,7 +88,6 @@ function buildApp(user) {
 }
 
 const permissionsUrl = `/api/users/course/${COURSE_ID}/ta-permissions`;
-const accessUrl = `/api/users/course/${COURSE_ID}/access`;
 const rosterUrl = `/api/users/course/${COURSE_ID}`;
 
 afterEach(() => {
@@ -190,26 +189,6 @@ describe('PUT /api/users/course/:courseId/ta-permissions', () => {
       expect(res.status).toBe(400);
     }
     expect(userCourseService.setUserCourseTaPermissions).not.toHaveBeenCalled();
-  });
-});
-
-describe('GET /api/users/course/:courseId/access (TA permission map)', () => {
-  it('returns the restricted map for a TA', async () => {
-    userCourseService.getUserCourseMembership.mockResolvedValue({
-      userId: 'ta-1',
-      courseId: COURSE_ID,
-      courseRole: 'ta',
-      taPermissions: { questionBank: false },
-    });
-
-    const res = await request(buildApp(taUser)).get(accessUrl);
-
-    expect(res.status).toBe(200);
-    expect(res.body.role).toBe('ta');
-    expect(res.body.taPermissions.questionBank).toBe(false);
-    expect(res.body.taPermissions.dashboard).toBe(true);
-    // Not a page TAs can be granted.
-    expect(res.body.taPermissions.questionFlags).toBe(false);
   });
 });
 

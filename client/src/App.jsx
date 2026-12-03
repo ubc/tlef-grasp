@@ -4,13 +4,12 @@ import {
   RequireAuth,
   RequireOnboarded,
   RequireRole,
-  RequirePermission,
-  RequireTaPermission,
+  RequireCoursePermission,
   RequireAppAdministrator,
 } from "./components/guards";
 import AppLayout from "./components/layout/AppLayout";
 import Landing from "./pages/Landing";
-import { CalmSpinner } from "./components/ui/progress";
+import PageFallback from "./components/layout/PageFallback";
 
 // Every page beyond the landing screen is lazy-loaded so each route ships as
 // its own chunk (KaTeX/SMILES only load with the pages that render questions).
@@ -34,15 +33,6 @@ const StudentQuiz = lazy(() => import("./pages/StudentQuiz"));
 const QuizSummary = lazy(() => import("./pages/QuizSummary"));
 const Achievements = lazy(() => import("./pages/Achievements"));
 const MyQuestionFlags = lazy(() => import("./pages/MyQuestionFlags"));
-
-function PageFallback() {
-  return (
-    <div className="flex items-center justify-center p-24 text-muted">
-      <CalmSpinner size="lg" className="mr-3" />
-      Loading...
-    </div>
-  );
-}
 
 export default function App() {
   return (
@@ -69,53 +59,42 @@ export default function App() {
 
           <Route element={<RequireOnboarded />}>
             <Route element={<AppLayout />}>
-              {/* Instructor pages (staff and faculty). TA-restrictable pages
-                  are additionally wrapped in RequireTaPermission, which only
-                  restricts promoted TAs per their instructor-set permission
-                  map. */}
+              {/* Instructor pages (staff and faculty). Each one also needs
+                  its course permission key, which the server resolves for
+                  the user's role in this course. */}
               <Route element={<RequireRole min="staff" />}>
-                <Route element={<RequireTaPermission permission="dashboard" />}>
+                <Route element={<RequireCoursePermission permission="dashboard" />}>
                   <Route path="/dashboard" element={<Dashboard />} />
                 </Route>
-                <Route element={<RequireTaPermission permission="quizScores" />}>
-                  <Route path="/quiz-scores" element={<QuizScores />} />
+                <Route element={<RequireCoursePermission permission="courseMaterials" />}>
+                  <Route path="/course-materials" element={<CourseMaterials />} />
                 </Route>
-                <Route element={<RequireTaPermission permission="questionFlags" />}>
-                  <Route path="/question-flags" element={<QuestionFlags />} />
+                <Route element={<RequireCoursePermission permission="questionGeneration" />}>
+                  <Route path="/question-generation" element={<QuestionGeneration />} />
                 </Route>
-                <Route element={<RequireRole min="faculty" />}>
-                  <Route path="/analytics" element={<Analytics />} />
+                <Route element={<RequireCoursePermission permission="questionBank" />}>
+                  <Route path="/question-bank" element={<QuestionBank />} />
                 </Route>
-                <Route element={<RequireTaPermission permission="mySections" />}>
-                  <Route path="/my-sections" element={<MySections />} />
-                </Route>
-                <Route element={<RequireTaPermission permission="quizzes" />}>
+                <Route element={<RequireCoursePermission permission="quizzes" />}>
                   <Route path="/quizzes" element={<Quizzes />} />
                 </Route>
-                <Route element={<RequireTaPermission permission="users" />}>
+                <Route element={<RequireCoursePermission permission="quizScores" />}>
+                  <Route path="/quiz-scores" element={<QuizScores />} />
+                </Route>
+                <Route element={<RequireCoursePermission permission="questionFlags" />}>
+                  <Route path="/question-flags" element={<QuestionFlags />} />
+                </Route>
+                <Route element={<RequireCoursePermission permission="analytics" />}>
+                  <Route path="/analytics" element={<Analytics />} />
+                </Route>
+                <Route element={<RequireCoursePermission permission="users" />}>
                   <Route path="/users" element={<Users />} />
                 </Route>
-
-                {/* Areas the course owner can hide from co-instructors */}
-                <Route element={<RequirePermission permission="courseMaterials" />}>
-                  <Route element={<RequireTaPermission permission="courseMaterials" />}>
-                    <Route path="/course-materials" element={<CourseMaterials />} />
-                  </Route>
+                <Route element={<RequireCoursePermission permission="mySections" />}>
+                  <Route path="/my-sections" element={<MySections />} />
                 </Route>
-                <Route element={<RequirePermission permission="questionGeneration" />}>
-                  <Route element={<RequireTaPermission permission="questionGeneration" />}>
-                    <Route path="/question-generation" element={<QuestionGeneration />} />
-                  </Route>
-                </Route>
-                <Route element={<RequirePermission permission="questionBank" />}>
-                  <Route element={<RequireTaPermission permission="questionBank" />}>
-                    <Route path="/question-bank" element={<QuestionBank />} />
-                  </Route>
-                </Route>
-                <Route element={<RequirePermission permission="settings" />}>
-                  <Route element={<RequireTaPermission permission="settings" />}>
-                    <Route path="/settings" element={<Settings />} />
-                  </Route>
+                <Route element={<RequireCoursePermission permission="settings" />}>
+                  <Route path="/settings" element={<Settings />} />
                 </Route>
               </Route>
 

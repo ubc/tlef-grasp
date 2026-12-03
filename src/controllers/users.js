@@ -26,8 +26,8 @@ const {
 } = require('../services/course-section');
 const { isFaculty } = require('../utils/auth');
 const { TA_COURSE_ROLE, hasStaffAccessInCourse, resolveCourseRole } = require('../utils/course-access');
-const { ALL_TA_PERMISSION_KEYS, getEffectiveTaPermissions, sanitizeTaPermissions } = require('../utils/ta-permissions');
-const { assertCoursePermission } = require('../utils/course-permissions');
+const { getEffectiveTaPermissions, sanitizeTaPermissions } = require('../utils/ta-permissions');
+const { COURSE_ROLES, assertCoursePermission, coursePermissionsFor } = require('../utils/course-permissions');
 
 // Roles an instructor may grant when adding someone by hand (issue #115).
 // 'member' is a plain membership: the person's effective course role then
@@ -284,9 +284,13 @@ const updateTaPermissionsHandler = async (req, res) => {
 };
 
 /**
- * Resolve the authenticated user's effective role in one course. Promoted TAs
- * are staff only where their membership carries courseRole "ta"; in their
- * other courses they remain students.
+ * What the signed-in user can do in one course, for the client to hide and
+ * show pages and actions. `permissions` holds every catalogue key, resolved by
+ * the same code the API checks with. `courseRole` is the role those keys were
+ * judged by ('admin', 'owner', 'instructor', 'staff', 'ta' or null); `role` is
+ * the display role the client has always used ('faculty', 'ta', 'staff' or
+ * 'student'). Promoted TAs are staff only where their membership carries
+ * courseRole "ta"; in their other courses they remain students.
  */
 const getCourseAccessHandler = async (req, res) => {
   try {
@@ -296,25 +300,22 @@ const getCourseAccessHandler = async (req, res) => {
       return res.status(401).json({ success: false, error: "User not authenticated" });
     }
 
+    const { role: courseRole, permissions } = await coursePermissionsFor(req, courseId);
     const membership = await getUserCourseMembership(userId, courseId);
-    if (!membership) {
+    // App administrators reach every course, member or not.
+    if (!membership && courseRole !== COURSE_ROLES.ADMIN) {
       return res.status(403).json({ success: false, error: "User is not in course" });
     }
 
-    const userIsFaculty = await isFaculty(req.user);
-    const hasStaffAccess = await hasStaffAccessInCourse(req.user, courseId);
-    const role = hasStaffAccess
-      ? resolveCourseRole(req.user, membership, userIsFaculty)
+    const hasStaffAccess = courseRole !== null;
+    const displayRole = hasStaffAccess
+      ? resolveCourseRole(req.user, membership, await isFaculty(req.user))
       : "student";
+    // An administrator with no faculty or staff affiliation still runs the
+    // course as staff, not as a student.
+    const role = hasStaffAccess && displayRole === "student" ? "staff" : displayRole;
 
-    // TAs get their configured capability map (capped to the pages TAs can be
-    // granted); everyone else with staff access is unrestricted by this layer,
-    // so their map is all-true.
-    const taPermissions = role === "ta"
-      ? getEffectiveTaPermissions(membership.taPermissions)
-      : Object.fromEntries(ALL_TA_PERMISSION_KEYS.map((key) => [key, true]));
-
-    return res.json({ success: true, hasStaffAccess, role, taPermissions });
+    return res.json({ success: true, hasStaffAccess, role, courseRole, permissions });
   } catch (error) {
     console.error("Error resolving course access:", error);
     return res.status(500).json({ success: false, error: "Failed to resolve course access" });

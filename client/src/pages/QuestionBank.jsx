@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { useSelectedCourseId } from "../stores/appStore";
 import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import QuestionsTab from "./question-bank/QuestionsTab";
 import ObjectivesTab from "./question-bank/ObjectivesTab";
 
@@ -13,7 +14,12 @@ const TABS = [
 
 export default function QuestionBank() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // Adding questions and objectives and the bulk tools are still offered to
+  // faculty only, though the API lets anyone with Question Generation do them.
   const { isFaculty } = useCurrentUser();
+  const { can } = useCoursePermissions();
+  const canApprove = can("approveQuestions");
+  const canDelete = can("deleteQuestions");
   const courseId = useSelectedCourseId();
 
   const tabParam = searchParams.get("tab");
@@ -52,11 +58,17 @@ export default function QuestionBank() {
       </div>
 
       {activeTab === "overview" ? (
-        <QuestionsTab courseId={courseId} isFaculty={isFaculty} />
+        <QuestionsTab
+          courseId={courseId}
+          isFaculty={isFaculty}
+          canApprove={canApprove}
+          canDelete={canDelete}
+        />
       ) : (
         <ObjectivesTab
           courseId={courseId}
           isFaculty={isFaculty}
+          canDeleteQuestions={canDelete}
           materialFilter={materialFilter}
           onMaterialFilterChange={(value) =>
             setSearchParams(

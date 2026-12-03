@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RunProgress } from "../../components/ui/progress";
 import { useToast } from "../../components/ui/Toast";
 import DeleteScopeModal from "../../components/DeleteScopeModal";
-import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCoursePermissions } from "../../hooks/useCoursePermissions";
 import { useDeleteQuestion } from "../../hooks/useQuestions";
 import QuestionCard from "./QuestionCard";
 
@@ -17,7 +17,7 @@ export default function QuestionsStep({
   courseId,
 }) {
   const showToast = useToast();
-  const { isFaculty } = useCurrentUser();
+  const { can } = useCoursePermissions();
   // The question whose delete confirmation is open, or null.
   const [deleteTarget, setDeleteTarget] = useState(null);
   // Sets the starting state of every card's objective/Bloom disclosure, so
@@ -191,7 +191,7 @@ export default function QuestionsStep({
                           onChange={(updates) => updateQuestion(question.id, updates)}
                           onDelete={() => deleteQuestion(question)}
                           detailsOpen={showDetails}
-                          canApprove={isFaculty}
+                          canApprove={can("approveQuestions")}
                         />
                       ))}
                     </div>
@@ -210,7 +210,7 @@ export default function QuestionsStep({
         open={deleteTarget !== null}
         noun="question"
         existsInDb={!!deleteTarget?._id}
-        canDeleteFromDb={isFaculty}
+        canDeleteFromDb={can("deleteQuestions")}
         isDeleting={deleteQuestionMutation.isPending}
         onClose={() => setDeleteTarget(null)}
         onRemoveFromPage={() => {

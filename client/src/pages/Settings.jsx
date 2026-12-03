@@ -8,7 +8,7 @@ import {
   useSaveCourseSettings,
   useRegenerateEnrollmentCode,
 } from "../hooks/useCourseSettings";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import { ArchiveCourseButton } from "../components/course/CourseArchiveActions";
 import { useCanvasStatus } from "../hooks/useCanvasIntegration";
 import { useMoodleStatus } from "../hooks/useMoodleIntegration";
@@ -114,7 +114,11 @@ export default function Settings() {
   const [reasoningEffort, setReasoningEffort] = useState(() => buildEffortState());
   const [autoFixEnabled, setAutoFixEnabled] = useState(true);
 
-  const { isOwner } = useCoInstructorAccess();
+  // Owner-only by default; the server decides each one.
+  const { can } = useCoursePermissions();
+  const canEditGeneration = can("editGenerationSettings");
+  const canManagePermissions = can("managePermissions");
+  const canArchive = can("archiveCourse");
   const { settings } = useCourseSettings(courseId);
   const { defaults } = useSettingsDefaults();
   const defaultPrompts = defaults?.prompts || {};
@@ -186,11 +190,11 @@ export default function Settings() {
     saveMutation.mutate({
       // Only the prompts shown here, so a hidden one is never stored.
       prompts: Object.fromEntries(promptFields.map((field) => [field.key, prompts[field.key]])),
-      // Only the owner may change co-instructor permissions or the generation
-      // controls; the server strips them from a non-owner's update regardless.
-      ...(isOwner
+      // Co-instructor permissions and the generation controls are sent only
+      // by someone who may change them; the server strips them otherwise.
+      ...(canManagePermissions ? { coInstructorPermissions: coInstructorPerms } : {}),
+      ...(canEditGeneration
         ? {
-            coInstructorPermissions: coInstructorPerms,
             // Drop the stages left on "Default" so an unset stage keeps
             // following the deployment configuration.
             reasoningEffort: Object.fromEntries(
@@ -229,12 +233,12 @@ export default function Settings() {
     ...(showPanoptoIntegration
       ? [{ id: "panopto", icon: "fa-video", label: "Panopto" }]
       : []),
-    // Owner-only: control what co-instructors can access in this course.
-    ...(isOwner
-      ? [
-          { id: "generation", icon: "fa-wand-magic-sparkles", label: "AI Generation" },
-          { id: "permissions", icon: "fa-user-shield", label: "Co-Instructor Permissions" },
-        ]
+    ...(canEditGeneration
+      ? [{ id: "generation", icon: "fa-wand-magic-sparkles", label: "AI Generation" }]
+      : []),
+    // Control what co-instructors can access in this course.
+    ...(canManagePermissions
+      ? [{ id: "permissions", icon: "fa-user-shield", label: "Co-Instructor Permissions" }]
       : []),
   ];
 
@@ -367,7 +371,7 @@ export default function Settings() {
 
           {/* Owner-only: co-instructors cannot retire a course, however broad
               their permissions are. */}
-          {isOwner && (
+          {canArchive && (
             <section className="rounded-2xl bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold text-ink">Archive course</h2>
               <p className="mt-1 mb-5 text-sm text-muted">
@@ -456,7 +460,7 @@ export default function Settings() {
         </section>
       )}
 
-      {activeTab === "generation" && isOwner && (
+      {activeTab === "generation" && canEditGeneration && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-ink">AI Generation</h2>
           <p className="mt-1 mb-6 text-sm text-muted">
@@ -545,7 +549,7 @@ export default function Settings() {
         </section>
       )}
 
-      {activeTab === "permissions" && isOwner && (
+      {activeTab === "permissions" && canManagePermissions && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-ink">Co-Instructor Permissions</h2>
           <p className="mt-1 mb-6 text-sm text-muted">

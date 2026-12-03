@@ -86,7 +86,13 @@ function GranularItem({ objective, granular, onUpdate, onDelete }) {
   );
 }
 
-export default function ObjectivesTab({ courseId, isFaculty, materialFilter, onMaterialFilterChange }) {
+export default function ObjectivesTab({
+  courseId,
+  isFaculty,
+  canDeleteQuestions,
+  materialFilter,
+  onMaterialFilterChange,
+}) {
   const showToast = useToast();
   const { objectives, isPending, isError } = useDetailedObjectives(courseId);
   const { materials: courseMaterials } = useCourseMaterials(courseId);
@@ -554,7 +560,7 @@ export default function ObjectivesTab({ courseId, isFaculty, materialFilter, onM
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
         isSubmitting={deleteMutation.isPending || granularMutation.isPending}
-        canDeleteQuestions={isFaculty}
+        canDeleteQuestions={canDeleteQuestions}
       />
     </div>
   );

@@ -21,8 +21,7 @@ import {
 } from "../lib/canvasMaterialImport";
 import { usePanoptoStatus, useImportPanoptoSessions } from "../hooks/usePanopto";
 import { describePanoptoImportResult, importedTranscripts } from "../lib/panoptoImport";
-import { useCoInstructorAccess } from "../hooks/useCoInstructorAccess";
-import { useTaAccess } from "../hooks/useTaAccess";
+import { useCoursePermissions } from "../hooks/useCoursePermissions";
 import {
   filterSupportedDocuments,
   getUploadValidationMessage,
@@ -113,10 +112,8 @@ export default function CourseMaterials() {
   // Learning objectives from Panopto transcripts (issue #218): only where the
   // deployment turns them on, and, being question generation work, under its
   // permission rather than this page's.
-  const { can } = useCoInstructorAccess();
-  const { canTa } = useTaAccess();
-  const canMakeObjectives =
-    panopto.objectives && can("questionGeneration") && canTa("questionGeneration");
+  const { can } = useCoursePermissions();
+  const canMakeObjectives = panopto.objectives && can("questionGeneration");
   // Videos imported while the picker stayed open over a failed one: offered
   // objectives once the instructor closes the picker.
   const [objectiveOffer, setObjectiveOffer] = useState([]);
