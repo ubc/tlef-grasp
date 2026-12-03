@@ -11,9 +11,6 @@ jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-  ...jest.requireActual('../../src/utils/ta-permissions'),
-}));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn().mockResolvedValue(true),

@@ -75,8 +75,6 @@ jest.mock('../../src/services/material-ingest', () => ({
 }));
 
 
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');

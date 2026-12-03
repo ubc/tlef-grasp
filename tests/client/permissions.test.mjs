@@ -12,14 +12,18 @@ import {
   PERMISSION_KEYS,
   PAGE_PERMISSIONS,
   PATH_PERMISSION,
-  CO_INSTRUCTOR_PERMISSIONS,
-  TA_GRANTABLE_PERMISSION_KEYS,
-  TA_GRANTABLE_PERMISSIONS,
-  TA_PERMISSION_PRESETS,
+  EDITABLE_ROLES,
+  PERMISSION_GROUPS,
   isOpenToRole,
-  isTaGrantable,
   permissionChecker,
   firstAllowedPath,
+  permissionLabel,
+  permissionDescription,
+  editableKeys,
+  catalogDefault,
+  roleDefaultsGrid,
+  catalogDefaultsGrid,
+  toPermissionDefaults,
 } from '../../client/src/lib/permissions.js';
 
 const require = createRequire(import.meta.url);
@@ -38,15 +42,9 @@ describe('catalogue', () => {
     }
   });
 
-  it('names a catalogue key for every page and co-instructor toggle', () => {
-    for (const { key } of [...PAGE_PERMISSIONS, ...CO_INSTRUCTOR_PERMISSIONS]) {
+  it('names a catalogue key for every page', () => {
+    for (const { key } of PAGE_PERMISSIONS) {
       expect(PERMISSION_KEYS).toContain(key);
-    }
-  });
-
-  it('only offers co-instructor toggles that instructors can hold', () => {
-    for (const { key } of CO_INSTRUCTOR_PERMISSIONS) {
-      expect(isOpenToRole('instructor', key)).toBe(true);
     }
   });
 });
@@ -92,41 +90,66 @@ describe('pages', () => {
   });
 });
 
-describe('TA grantable pages', () => {
-  it('are the keys the catalogue opens to TAs', () => {
-    expect(TA_GRANTABLE_PERMISSION_KEYS).toEqual([
-      'dashboard',
-      'courseMaterials',
-      'questionGeneration',
-      'questionBank',
-    ]);
-    expect(TA_GRANTABLE_PERMISSION_KEYS).toEqual(
-      server.PERMISSION_KEYS.filter((key) => server.isOpenToRole('ta', key))
-    );
+describe('permission editors', () => {
+  const ROLE_IDS = EDITABLE_ROLES.map((role) => role.id);
+
+  it('edit the roles the server lets be edited', () => {
+    expect(ROLE_IDS).toEqual(server.EDITABLE_ROLES);
   });
 
-  it.each(['quizzes', 'quizScores', 'questionFlags', 'users', 'mySections', 'settings'])(
-    'do not include %s',
-    (key) => {
-      expect(isTaGrantable(key)).toBe(false);
-    }
-  );
-
-  it('are the only pages the instructor is offered', () => {
-    expect(TA_GRANTABLE_PERMISSIONS.map((perm) => perm.key)).toEqual(TA_GRANTABLE_PERMISSION_KEYS);
-  });
-
-  it('offer no preset that grants a closed page, and no duplicate preset', () => {
-    // Grader needs scores and flags; Content Assistant grants the same as Full.
-    expect(TA_PERMISSION_PRESETS.map((preset) => preset.id)).toEqual(['full']);
-    for (const preset of TA_PERMISSION_PRESETS) {
-      expect(Object.keys(preset.permissions)).toEqual(TA_GRANTABLE_PERMISSION_KEYS);
+  it('list every key some role can be given, once, with a label and description', () => {
+    const listed = PERMISSION_GROUPS.flatMap((group) => group.keys);
+    expect(new Set(listed).size).toBe(listed.length);
+    const givable = PERMISSION_KEYS.filter((key) => ROLE_IDS.some((role) => isOpenToRole(role, key)));
+    expect([...listed].sort()).toEqual([...givable].sort());
+    for (const key of listed) {
+      expect(permissionLabel(key)).not.toBe(key);
+      expect(permissionDescription(key)).not.toBe('');
     }
   });
 
-  it('match the keys a TA map can store on the server', () => {
-    const ta = require('../../src/utils/ta-permissions.js');
-    expect(TA_GRANTABLE_PERMISSION_KEYS).toEqual(ta.TA_GRANTABLE_PERMISSION_KEYS);
+  it('offer each role only the keys it can hold', () => {
+    expect(editableKeys('ta')).toEqual(['dashboard', 'courseMaterials', 'questionGeneration', 'questionBank']);
+    expect(editableKeys('staff')).not.toContain('approveQuestions');
+    expect(editableKeys('instructor')).toContain('approveQuestions');
+    expect(editableKeys('instructor')).not.toContain('managePermissions');
+  });
+
+  it('agree with the server on catalogue defaults', () => {
+    for (const role of ROLE_IDS) {
+      for (const key of PERMISSION_KEYS) {
+        const serverDefault = server.resolvePermission(role, key, []);
+        expect([role, key, catalogDefault(role, key)]).toEqual([role, key, serverDefault]);
+      }
+    }
+  });
+
+  it('show saved defaults, falling back to the old co-instructor map', () => {
+    const grid = roleDefaultsGrid({ coInstructorPermissions: { questionBank: false, approveQuestions: false } });
+    expect(grid.instructor.questionBank).toBe(false);
+    expect(grid.instructor.approveQuestions).toBe(false);
+    expect(grid.staff.questionBank).toBe(false);
+    // Staff can never approve, so the old map's key is not offered.
+    expect(grid.staff).not.toHaveProperty('approveQuestions');
+    expect(grid.ta.questionBank).toBe(true);
+
+    const saved = roleDefaultsGrid({
+      coInstructorPermissions: { questionBank: false },
+      permissionDefaults: { instructor: {}, staff: {}, ta: { courseMaterials: false } },
+    });
+    expect(saved.instructor.questionBank).toBe(true);
+    expect(saved.ta.courseMaterials).toBe(false);
+  });
+
+  it('save only what differs from the catalogue, for every role', () => {
+    expect(toPermissionDefaults(catalogDefaultsGrid())).toEqual({ instructor: {}, staff: {}, ta: {} });
+    const grid = catalogDefaultsGrid();
+    grid.ta.questionBank = false;
+    grid.staff.quizScores = false;
+    const saved = toPermissionDefaults(grid);
+    expect(saved).toEqual({ instructor: {}, staff: { quizScores: false }, ta: { questionBank: false } });
+    // What the server would accept.
+    expect(server.sanitizePermissionDefaults(saved)).toEqual(saved);
   });
 });
 

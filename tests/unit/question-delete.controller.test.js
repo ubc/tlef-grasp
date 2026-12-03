@@ -13,8 +13,6 @@ jest.mock('../../src/services/question', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn().mockResolvedValue(true),
 }));

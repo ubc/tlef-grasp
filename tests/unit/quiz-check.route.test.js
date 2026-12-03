@@ -53,8 +53,6 @@ jest.mock('../../src/middleware/auth', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 jest.mock('../../src/services/course-section', () => ({
   getSectionsForViewer: jest.fn().mockResolvedValue({ seeAll: true, sections: [] }),
   getUserCourseSections: jest.fn().mockResolvedValue([]),

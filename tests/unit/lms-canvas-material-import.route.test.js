@@ -19,8 +19,6 @@ jest.mock('../../src/utils/auth', () => ({
 }));
 
 
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn(),
@@ -46,7 +44,6 @@ jest.mock('../../src/services/material-ingest', () => ({
 
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
-const { TA_PERMISSION_KEYS } = require('../../src/utils/ta-permissions');
 const { getCourseById } = require('../../src/services/course');
 const {
   getCourseSections,

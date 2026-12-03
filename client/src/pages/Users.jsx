@@ -6,9 +6,9 @@ import {
   useRemoveUserFromCourse,
   usePromoteToTa,
   useDemoteToStudent,
-  useUpdateTaPermissions,
+  useUpdateMemberPermissions,
 } from "../hooks/useUsers";
-import TaPermissionsModal from "./users/TaPermissionsModal";
+import MemberPermissionsModal from "./users/MemberPermissionsModal";
 import AddPeoplePanel from "./users/AddPeoplePanel";
 import AccessHistory from "./users/AccessHistory";
 import RoleBadge from "./users/RoleBadge";
@@ -92,6 +92,14 @@ export default function Users() {
   const canManageTaRoles = can("manageTaRoles");
   // Only the course owner (or an app administrator) may remove instructors.
   const canRemoveInstructors = can("removeInstructors");
+  // TAs' permissions go with managing TAs; co-instructors' and staff's are the
+  // owner's to set, so instructors cannot widen each other.
+  const canEditPermissionsOf = (permissionRole) =>
+    permissionRole === "ta"
+      ? canManageTaRoles
+      : permissionRole === "instructor" || permissionRole === "staff"
+        ? can("managePermissions")
+        : false;
 
   const [sectionFilter, setSectionFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -101,7 +109,8 @@ export default function Users() {
   // { userId, displayName, action: 'promote' | 'demote', baseRole }
   // baseRole: what a TA reverts to on demotion ('student' | 'staff').
   const [roleChangeTarget, setRoleChangeTarget] = useState(null);
-  // { userId, displayName, taPermissions } — the TA whose permissions are open
+  // The member whose permissions are open: { userId, displayName,
+  // permissionRole, permissionOverrides, defaultPermissions }
   const [permissionsTarget, setPermissionsTarget] = useState(null);
 
   const { users: courseUsers, isPending: courseUsersPending } = useCourseUsers(courseId);
@@ -160,13 +169,13 @@ export default function Users() {
     onError: (error) => showToast(error.message || "Failed to demote TA", "error"),
   });
 
-  const permissionsMutation = useUpdateTaPermissions(courseId, {
+  const permissionsMutation = useUpdateMemberPermissions(courseId, {
     onSuccess: () => {
       setPermissionsTarget(null);
-      showToast("TA permissions updated", "success");
+      showToast("Permissions updated", "success");
     },
     onError: (error) =>
-      showToast(error.message || "Failed to update TA permissions", "error"),
+      showToast(error.message || "Failed to update permissions", "error"),
   });
 
   const roleChangePending = promoteMutation.isPending || demoteMutation.isPending;
@@ -276,7 +285,9 @@ export default function Users() {
                       canManageTaRoles &&
                       !isCurrentUser &&
                       (role === "student" || role === "staff" || role === "ta");
-                    const showActions = canChangeCourseRole || canRemove;
+                    const canEditPermissions =
+                      !isCurrentUser && canEditPermissionsOf(user.permissionRole);
+                    const showActions = canChangeCourseRole || canEditPermissions || canRemove;
                     const baseRole = user.baseRole || "student";
                     const demoteLabel =
                       baseRole === "staff" ? "Remove TA Role" : "Demote to Student";
@@ -335,15 +346,17 @@ export default function Users() {
                                   <i className="fas fa-arrow-up" /> Promote to TA
                                 </button>
                               )}
-                              {canChangeCourseRole && role === "ta" && (
+                              {canEditPermissions && (
                                 <button
                                   type="button"
-                                  title="Edit TA permissions"
+                                  title="Edit permissions"
                                   onClick={() =>
                                     setPermissionsTarget({
                                       userId,
                                       displayName: name,
-                                      taPermissions: user.taPermissions,
+                                      permissionRole: user.permissionRole,
+                                      permissionOverrides: user.permissionOverrides,
+                                      defaultPermissions: user.defaultPermissions,
                                     })
                                   }
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-slate-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-600/85"
@@ -459,9 +472,9 @@ export default function Users() {
         confirmLabel="Confirm"
       />
 
-      <TaPermissionsModal
+      <MemberPermissionsModal
         open={!!permissionsTarget}
-        ta={permissionsTarget}
+        member={permissionsTarget}
         onClose={() => setPermissionsTarget(null)}
         saving={permissionsMutation.isPending}
         onSave={(permissions) =>

@@ -92,41 +92,38 @@ test.describe.serial('TA permissions (seeded course)', () => {
     expect(promotionResponse[0].status(), 'TA promotion succeeds').toBe(200);
     await expect(row.getByText('TA', { exact: true })).toBeVisible();
 
-    // Open the permissions editor. Only the grantable pages are offered, and
-    // only the presets made of them: the old Grader preset (scores and flags)
-    // is gone because neither page can be granted to a TA.
+    // Open the permissions editor. Only the keys a TA can hold are offered:
+    // the four pages, and none of the instructor pages or actions.
     await row.getByRole('button', { name: 'Permissions' }).click();
     const dialog = page.getByRole('dialog');
     await expect(
-      dialog.getByRole('heading', { name: /TA Permissions/ })
+      dialog.getByRole('heading', { name: /^Permissions/ })
     ).toBeVisible();
-    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+    await expect(dialog.getByRole('combobox')).toHaveCount(4);
     for (const label of [/Dashboard/, /Course Materials/, /Question Generation/, /Question Bank/]) {
-      await expect(dialog.getByRole('checkbox', { name: label })).toBeVisible();
+      await expect(dialog.getByRole('combobox', { name: label })).toBeVisible();
     }
-    for (const label of [/Quizzes/, /Quiz Scores/, /Question Flags/, /Users/, /My Sections/, /Settings/]) {
-      await expect(dialog.getByRole('checkbox', { name: label })).toHaveCount(0);
+    for (const label of [/Quizzes/, /Quiz Scores/, /Question Flags/, /Users/, /My Sections/, /Settings/, /Approve/]) {
+      await expect(dialog.getByRole('combobox', { name: label })).toHaveCount(0);
     }
-    await expect(dialog.getByRole('button', { name: 'Grader' })).toHaveCount(0);
 
-    // Start from Full Access, then withhold Course Materials and the Bank.
-    await dialog.getByRole('button', { name: 'Full Access' }).click();
-    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
-    await dialog.getByRole('checkbox', { name: /Course Materials/ }).uncheck();
-    await dialog.getByRole('checkbox', { name: /Question Bank/ }).uncheck();
-    await expect(dialog.getByRole('checkbox', { name: /Dashboard/ })).toBeChecked();
-    await expect(dialog.getByRole('checkbox', { name: /Question Generation/ })).toBeChecked();
-    await expect(dialog.getByRole('button', { name: 'Full Access' })).toHaveAttribute('aria-pressed', 'false');
+    // A fresh promotion follows the course defaults; deny Course Materials
+    // and the Bank for this TA alone.
+    await expect(dialog.getByRole('button', { name: 'Use course defaults' })).toBeDisabled();
+    await dialog.getByRole('combobox', { name: /Course Materials/ }).selectOption('deny');
+    await dialog.getByRole('combobox', { name: /Question Bank/ }).selectOption('deny');
+    await expect(dialog.getByRole('combobox', { name: /Dashboard/ })).toHaveValue('default');
+    await expect(dialog.getByRole('combobox', { name: /Question Generation/ })).toHaveValue('default');
     await dialog.getByRole('button', { name: 'Save Permissions' }).click();
-    await expect(page.getByText('TA permissions updated')).toBeVisible();
+    await expect(page.getByText('Permissions updated')).toBeVisible();
 
-    // Reopen: the restricted map round-trips through the API.
+    // Reopen: the person's own settings round-trip through the API.
     await row.getByRole('button', { name: 'Permissions' }).click();
     const reopened = page.getByRole('dialog');
-    await expect(reopened.getByRole('checkbox', { name: /Dashboard/ })).toBeChecked();
-    await expect(reopened.getByRole('checkbox', { name: /Question Generation/ })).toBeChecked();
-    await expect(reopened.getByRole('checkbox', { name: /Course Materials/ })).not.toBeChecked();
-    await expect(reopened.getByRole('checkbox', { name: /Question Bank/ })).not.toBeChecked();
+    await expect(reopened.getByRole('combobox', { name: /Dashboard/ })).toHaveValue('default');
+    await expect(reopened.getByRole('combobox', { name: /Question Generation/ })).toHaveValue('default');
+    await expect(reopened.getByRole('combobox', { name: /Course Materials/ })).toHaveValue('deny');
+    await expect(reopened.getByRole('combobox', { name: /Question Bank/ })).toHaveValue('deny');
     await reopened.getByRole('button', { name: 'Cancel' }).click();
   });
 
@@ -189,7 +186,7 @@ test.describe.serial('TA permissions (seeded course)', () => {
       const analytics = await page.request.get(`/api/analytics/course/${courseId}/questions`);
       expect(analytics.status()).toBe(403);
       const escalate = await page.request.put(
-        `/api/users/course/${courseId}/ta-permissions`,
+        `/api/users/course/${courseId}/permissions`,
         { data: { userId: 'anyone', permissions: { users: true } } }
       );
       expect(escalate.status()).toBe(403);
@@ -199,9 +196,9 @@ test.describe.serial('TA permissions (seeded course)', () => {
   });
 
   // The database-delete option is faculty-only, so a TA who can reach the
-  // wizard is still offered the page-only removal — and only that. Full
-  // Access puts Question Generation in reach; the demotion test below
-  // restores the seed state.
+  // wizard is still offered the page-only removal — and only that. The
+  // course defaults put Question Generation in reach; the demotion test
+  // below restores the seed state.
   test('a TA with question generation is not offered the database delete', async ({
     page,
     browser,
@@ -210,9 +207,9 @@ test.describe.serial('TA permissions (seeded course)', () => {
     await page.goto('/users');
     await student3Row(page).getByRole('button', { name: 'Permissions' }).click();
     const permissions = page.getByRole('dialog');
-    await permissions.getByRole('button', { name: 'Full Access' }).click();
+    await permissions.getByRole('button', { name: 'Use course defaults' }).click();
     await permissions.getByRole('button', { name: 'Save Permissions' }).click();
-    await expect(page.getByText('TA permissions updated')).toBeVisible();
+    await expect(page.getByText('Permissions updated')).toBeVisible();
 
     // A fresh context for the TA, as in the test above.
     const context = await browser.newContext({ baseURL: BASE_URL });

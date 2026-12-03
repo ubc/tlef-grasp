@@ -1,6 +1,6 @@
 const settingsService = require('../services/settings');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
+const { assertCoursePermission, canInCourse, sanitizePermissionDefaults } = require('../utils/course-permissions');
 
 /**
  * Get application settings handler
@@ -41,14 +41,16 @@ const updateSettingsHandler = async (req, res) => {
         // this is where their own permissions are managed.
         if (!(await assertCoursePermission(req, res, courseId, 'settings'))) return;
         const updateData = { ...req.body };
+        // Replaced by permissionDefaults; nobody writes the old map any more.
+        delete updateData.coInstructorPermissions;
         // Some fields need a permission of their own, held only by the owner
-        // and app administrators: the co-instructor permission map (so a
-        // co-instructor with Settings access cannot self-escalate) and the
-        // generation controls (they change what everyone's generation costs
-        // and whether flagged questions are repaired). Other settings
-        // (prompts, bloom) are still saved.
+        // and app administrators: the permission defaults (so someone with
+        // Settings access cannot widen their own role) and the generation
+        // controls (they change what everyone's generation costs and whether
+        // flagged questions are repaired). Other settings (prompts, bloom) are
+        // still saved.
         const FIELD_PERMISSIONS = {
-            coInstructorPermissions: 'managePermissions',
+            permissionDefaults: 'managePermissions',
             reasoningEffort: 'editGenerationSettings',
             autoFixEnabled: 'editGenerationSettings',
         };
@@ -56,6 +58,16 @@ const updateSettingsHandler = async (req, res) => {
             if (field in updateData && !(await canInCourse(req, courseId, key))) {
                 delete updateData[field];
             }
+        }
+        if ('permissionDefaults' in updateData) {
+            const defaults = sanitizePermissionDefaults(updateData.permissionDefaults);
+            if (!defaults) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'permissionDefaults must map instructor, staff and ta to true/false for keys that role can hold',
+                });
+            }
+            updateData.permissionDefaults = defaults;
         }
         const result = await settingsService.updateSettings(courseId, updateData);
         res.json({

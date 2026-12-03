@@ -20,8 +20,6 @@ jest.mock('../../src/utils/course-access', () => ({
 }));
 
 
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 const settingsService = require('../../src/services/settings');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');

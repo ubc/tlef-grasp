@@ -106,6 +106,21 @@ class DatabaseService {
         { $or: droppedLmsAccountFields.map((field) => ({ [`lmsAccounts.${field}`]: { $exists: true } })) },
         { $unset: Object.fromEntries(droppedLmsAccountFields.map((field) => [`lmsAccounts.$[].${field}`, ""])) }
       );
+      // TA permission maps used to be saved whole; keep only the pages each
+      // TA has switched off, so they follow the course TA default for the
+      // rest (issue #80). Required here: user-course requires this module.
+      // A failure here must not stop the indexes below; until it succeeds the
+      // resolver still reads the old maps.
+      try {
+        const { migrateTaPermissionMaps } = require("./user-course");
+        const catalog = require("../../shared/permission-catalog.json");
+        const taKeys = new Set(
+          catalog.permissions.filter((perm) => perm.roles.includes("ta")).map((perm) => perm.key)
+        );
+        await migrateTaPermissionMaps(this.db, (key) => taKeys.has(key));
+      } catch (error) {
+        console.error("❌ Error moving TA permission maps:", error);
+      }
       // Course codes are unique among LIVE courses only. Archiving releases a
       // course's code so next term's shell can reuse it — a plain unique index
       // would defeat that with a duplicate-key error at insert, no matter what

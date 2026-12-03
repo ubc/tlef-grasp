@@ -12,7 +12,6 @@ const {
   resolvePermission,
   assertCoursePermission,
 } = require('../../src/utils/course-permissions');
-const { ALL_TA_PERMISSION_KEYS } = require('../../src/utils/ta-permissions');
 
 describe('permission catalog', () => {
   it('has unique keys', () => {
@@ -24,12 +23,6 @@ describe('permission catalog', () => {
       for (const role of [...perm.roles, ...(perm.defaultOff || [])]) {
         expect(catalog.roles).toContain(role);
       }
-    }
-  });
-
-  it('holds every key a TA map can store', () => {
-    for (const key of ALL_TA_PERMISSION_KEYS) {
-      expect(PERMISSION_KEYS).toContain(key);
     }
   });
 

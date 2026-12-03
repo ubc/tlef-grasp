@@ -27,7 +27,7 @@ jest.mock('../../src/services/user-course', () => {
     isUserInCourse: jest.fn(),
     getUserCourseMembership: jest.fn(),
     setUserCourseRole: jest.fn(),
-    setUserCourseTaPermissions: jest.fn(),
+    setUserCoursePermissions: jest.fn(),
     countTaMemberships: jest.fn(),
     revokePromotedStaffIfNoTaCourses: (...args) => require('../fixtures/ta-demotion').revokeViaMocks(...args),
   };
@@ -256,7 +256,7 @@ describe('POST /api/users/course/:courseId/add', () => {
     expect(userCourseService.setUserCourseRole).toHaveBeenCalledWith('guest-1', COURSE_ID, 'ta', {
       changedBy: 'prof-1',
     });
-    expect(userCourseService.setUserCourseTaPermissions).toHaveBeenCalledWith(
+    expect(userCourseService.setUserCoursePermissions).toHaveBeenCalledWith(
       'guest-1',
       COURSE_ID,
       null
