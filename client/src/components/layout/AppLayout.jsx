@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
+import PageFallback from "./PageFallback";
 import ArchivedCourseBanner from "../course/ArchivedCourseBanner";
 import { useSelectedCourseId } from "../../stores/appStore";
 
@@ -104,7 +105,12 @@ export default function AppLayout() {
             course that produced them, and a plain re-render leaves them
             pointing at it. The sidebar sits outside this and is unaffected. */}
         <div key={courseId || "no-course"}>
-          <Outlet />
+          {/* Pages load lazily. Suspending here, not above the layout, keeps
+              the sidebar and an open mobile drawer mounted while a page's
+              code arrives (e.g. once the course permissions have loaded). */}
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

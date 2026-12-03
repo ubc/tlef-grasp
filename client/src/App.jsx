@@ -9,7 +9,7 @@ import {
 } from "./components/guards";
 import AppLayout from "./components/layout/AppLayout";
 import Landing from "./pages/Landing";
-import { CalmSpinner } from "./components/ui/progress";
+import PageFallback from "./components/layout/PageFallback";
 
 // Every page beyond the landing screen is lazy-loaded so each route ships as
 // its own chunk (KaTeX/SMILES only load with the pages that render questions).
@@ -33,15 +33,6 @@ const StudentQuiz = lazy(() => import("./pages/StudentQuiz"));
 const QuizSummary = lazy(() => import("./pages/QuizSummary"));
 const Achievements = lazy(() => import("./pages/Achievements"));
 const MyQuestionFlags = lazy(() => import("./pages/MyQuestionFlags"));
-
-function PageFallback() {
-  return (
-    <div className="flex items-center justify-center p-24 text-muted">
-      <CalmSpinner size="lg" className="mr-3" />
-      Loading...
-    </div>
-  );
-}
 
 export default function App() {
   return (
