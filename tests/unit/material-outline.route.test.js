@@ -17,8 +17,6 @@ jest.mock('../../src/services/material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn() }));
 jest.mock('../../src/services/rag', () => ({

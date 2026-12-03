@@ -11,8 +11,6 @@ jest.mock('../../src/services/question', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 const questionService = require('../../src/services/question');
 const { saveQuestionHandler } = require('../../src/controllers/question');

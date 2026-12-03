@@ -12,9 +12,14 @@ const KEY_MAP = {
     'prompts.docxImageDescription': 'prompt_docx_image_description',
     'prompts.openEndedGrading': 'prompt_open_ended_grading',
     'prompts.fillInTheBlankGrading': 'prompt_fill_in_the_blank_grading',
+    // Superseded by permissionDefaults: still read for courses whose owner
+    // has not saved per-role defaults, never written.
     'coInstructorPermissions': 'co_instructor_permissions',
+    // Course permission defaults per role ({ instructor, staff, ta }). Only
+    // someone holding managePermissions may change them.
+    'permissionDefaults': 'permission_defaults',
     // Owner-only generation controls. The controller strips both from an update
-    // by a non-owner, the same way it does for coInstructorPermissions.
+    // by someone without editGenerationSettings.
     'reasoningEffort': 'reasoning_effort',
     'autoFixEnabled': 'auto_fix_enabled',
 };
@@ -40,6 +45,8 @@ const getSettings = async (courseId) => {
         const settings = {
             prompts: {},
             coInstructorPermissions: {},
+            // Empty until the owner saves per-role defaults.
+            permissionDefaults: {},
             // Per-pipeline-stage reasoning effort. An absent stage falls back to
             // the LLM_EFFORT_* env vars and then to "medium" (see llm-effort.js),
             // so an empty map means "whatever the deployment is configured for".
@@ -86,13 +93,16 @@ const getSettings = async (courseId) => {
             settings.autoFixEnabled = !(storedAutoFix === false || storedAutoFix === 'false');
         }
 
-        const permsDbKey = KEY_MAP['coInstructorPermissions'];
-        const storedPerms = settingsMap[permsDbKey];
-        if (storedPerms) {
+        // Permission maps are stored as JSON strings; a corrupt one reads as
+        // empty, which leaves the catalogue defaults in charge.
+        for (const field of ['coInstructorPermissions', 'permissionDefaults']) {
+            const stored = settingsMap[KEY_MAP[field]];
+            if (!stored) continue;
             try {
-                settings.coInstructorPermissions = JSON.parse(storedPerms);
+                const parsed = typeof stored === 'string' ? JSON.parse(stored) : stored;
+                settings[field] = parsed && typeof parsed === 'object' ? parsed : {};
             } catch {
-                settings.coInstructorPermissions = {};
+                settings[field] = {};
             }
         }
 
@@ -119,7 +129,7 @@ const updateSettings = async (courseId, updateData) => {
         // KEY_MAP is checked first: if the current path maps to a DB key, store it directly
         // (serializing objects/arrays to JSON). Only recurse into plain objects that are NOT
         // themselves a top-level key — this prevents object-valued settings like
-        // coInstructorPermissions and reasoningEffort from being flattened into
+        // permissionDefaults and reasoningEffort from being flattened into
         // one entry per inner key.
         const processUpdates = (obj, prefix = '') => {
             for (const key in obj) {

@@ -96,16 +96,18 @@ export function useDemoteToStudent(courseId, options) {
   });
 }
 
-export function useUpdateTaPermissions(courseId, options) {
+// One member's own permissions: only the keys set differently from the
+// course default for their role.
+export function useUpdateMemberPermissions(courseId, options) {
   const invalidate = useInvalidateUserLists(courseId);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, permissions }) =>
-      api.put(`/api/users/course/${courseId}/ta-permissions`, { userId, permissions }),
+      api.put(`/api/users/course/${courseId}/permissions`, { userId, permissions }),
     ...options,
     onSuccess: (...args) => {
       invalidate();
-      // The affected TA's own nav/guards read this query.
+      // The member's own nav/guards read this query.
       queryClient.invalidateQueries({ queryKey: queryKeys.courseAccess(courseId) });
       options?.onSuccess?.(...args);
     },

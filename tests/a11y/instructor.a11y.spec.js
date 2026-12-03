@@ -112,17 +112,17 @@ test.describe('Accessibility: authenticated instructor pages', () => {
     await expectNoA11yViolations(page, { include: '[aria-labelledby="course-path-heading"]' });
   });
 
-  test('co-instructor permissions tab has no blocking axe violations', async ({
+  test('role permissions tab has no blocking axe violations', async ({
     page,
   }) => {
-    // The owner-only permissions tab holds the switches and the Reset to
-    // Defaults control added for issue #33.
+    // The owner-only permissions tab holds the role defaults grid and the
+    // Reset to Defaults control (issues #33 and #80).
     await gotoCoursePage(page, '/settings', (p) =>
       p.getByRole('heading', { name: 'Settings' })
     );
-    await page.getByRole('button', { name: 'Co-Instructor Permissions' }).click();
+    await page.getByRole('button', { name: 'Role Permissions' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Co-Instructor Permissions' })
+      page.getByRole('heading', { name: 'Role Permissions' })
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Reset to Defaults' })

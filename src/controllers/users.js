@@ -5,7 +5,7 @@ const {
   isUserInCourse,
   getUserCourseMembership,
   setUserCourseRole,
-  setUserCourseTaPermissions,
+  setUserCoursePermissions,
   revokePromotedStaffIfNoTaCourses,
   MEMBERSHIP_SOURCES,
 } = require('../services/user-course');
@@ -26,8 +26,19 @@ const {
 } = require('../services/course-section');
 const { isFaculty } = require('../utils/auth');
 const { TA_COURSE_ROLE, hasStaffAccessInCourse, resolveCourseRole } = require('../utils/course-access');
-const { getEffectiveTaPermissions, sanitizeTaPermissions } = require('../utils/ta-permissions');
-const { COURSE_ROLES, assertCoursePermission, coursePermissionsFor } = require('../utils/course-permissions');
+const { getCourseById } = require('../services/course');
+const settingsService = require('../services/settings');
+const {
+  COURSE_ROLES,
+  assertCoursePermission,
+  canInCourse,
+  coursePermissionsFor,
+  getCoursePermissionRole,
+  personalLayer,
+  roleDefaultLayer,
+  resolveAllPermissions,
+  sanitizePermissionMap,
+} = require('../utils/course-permissions');
 
 // Roles an instructor may grant when adding someone by hand (issue #115).
 // 'member' is a plain membership: the person's effective course role then
@@ -67,16 +78,16 @@ function baseCourseRole(user) {
 }
 
 /**
- * Designate a course member as TA: the membership gains courseRole 'ta', a
- * clean (full-access) permission map, and the user gains the staff affiliation
+ * Designate a course member as TA: the membership gains courseRole 'ta' and
+ * no permission settings of its own (so the course TA default applies), and
+ * the user gains the staff affiliation
  * when they did not already hold it from SAML. Shared by promotion and by
  * adding someone straight in as a TA.
  */
 async function applyTaPromotion(userId, courseId, actorId) {
   await setUserCourseRole(userId, courseId, TA_COURSE_ROLE, { changedBy: actorId });
-  // Fresh promotions start with full access (every permission enabled);
-  // the instructor can restrict individual capabilities afterwards.
-  await setUserCourseTaPermissions(userId, courseId, null);
+  // Settings made for their previous role do not carry over.
+  await setUserCoursePermissions(userId, courseId, null);
   await grantPromotedStaffAffiliation(userId);
 }
 
@@ -91,8 +102,8 @@ async function applyTaPromotion(userId, courseId, actorId) {
 async function applyTaDemotion(userId, courseId, actorId, { membershipRemoved = false } = {}) {
   if (!membershipRemoved) {
     await setUserCourseRole(userId, courseId, null, { changedBy: actorId });
-    // A later re-promotion starts from a clean (full-access) slate.
-    await setUserCourseTaPermissions(userId, courseId, null);
+    // Settings made for the TA role do not carry over.
+    await setUserCoursePermissions(userId, courseId, null);
   }
 
   return revokePromotedStaffIfNoTaCourses(userId);
@@ -233,53 +244,83 @@ const demoteTaToStudentHandler = async (req, res) => {
 };
 
 /**
- * PUT /api/users/course/:courseId/ta-permissions
- * Replace a TA's per-course permission map. Instructor-only (same guard as
- * promotion/demotion); the target must currently be a TA in this course.
- * Takes effect immediately: permissions are read from the membership on
- * every request.
+ * PUT /api/users/course/:courseId/permissions
+ * Replace one member's own permission settings: { userId, permissions }, where
+ * `permissions` holds only the keys set differently from the course default
+ * for their role (an empty map goes back to the defaults). TAs can be set by
+ * anyone holding manageTaRoles; instructors and staff only by someone holding
+ * managePermissions (the owner, by default), so co-instructors cannot widen
+ * each other. Nobody sets their own, and the owner and app administrators
+ * always hold everything. Takes effect on the member's next request.
  */
-const updateTaPermissionsHandler = async (req, res) => {
+const updateMemberPermissionsHandler = async (req, res) => {
   try {
     const { courseId } = req.params;
     const { userId, permissions } = req.body || {};
 
-    const membership = await assertCanManageCourseRoles(req, res, courseId, userId);
-    if (!membership) return;
+    // Someone who can set nobody's permissions learns nothing about the target.
+    const canSetTas = await canInCourse(req, courseId, 'manageTaRoles');
+    const canSetStaff = await canInCourse(req, courseId, 'managePermissions');
+    if (!canSetTas && !canSetStaff) {
+      return assertCoursePermission(req, res, courseId, 'managePermissions');
+    }
+    if (!userId) {
+      return res.status(400).json({ success: false, error: "userId is required" });
+    }
+    if (String(requesterIdOf(req)) === String(userId)) {
+      return res.status(400).json({ success: false, error: "You cannot change your own permissions" });
+    }
 
-    if (membership.courseRole !== TA_COURSE_ROLE) {
+    const membership = await getUserCourseMembership(userId, courseId);
+    if (!membership) {
+      return res.status(404).json({ success: false, error: "User is not in this course" });
+    }
+    const target = await getUserById(userId);
+    const { role } = await getCoursePermissionRole(target || { _id: userId }, courseId);
+    if (role === COURSE_ROLES.OWNER || role === COURSE_ROLES.ADMIN) {
       return res.status(400).json({
         success: false,
-        error: "User is not a TA in this course",
+        error: "The course owner and app administrators always have every permission",
+      });
+    }
+    if (!role) {
+      return res.status(400).json({ success: false, error: "User is not course staff" });
+    }
+    if (!(role === COURSE_ROLES.TA ? canSetTas : canSetStaff)) {
+      return assertCoursePermission(
+        req, res, courseId,
+        role === COURSE_ROLES.TA ? 'manageTaRoles' : 'managePermissions'
+      );
+    }
+
+    const overrides = sanitizePermissionMap(role, permissions);
+    if (!overrides) {
+      return res.status(400).json({
+        success: false,
+        error: "permissions must map keys this person's role can hold to true or false",
       });
     }
 
-    const sanitized = sanitizeTaPermissions(permissions);
-    if (!sanitized) {
-      return res.status(400).json({
-        success: false,
-        error: "permissions must be an object of known permission keys with boolean values",
-      });
-    }
-
-    await setUserCourseTaPermissions(userId, courseId, sanitized);
+    await setUserCoursePermissions(userId, courseId, overrides);
     await recordCourseAccessEvent({
       courseId,
       targetUserId: userId,
       actorUserId: requesterIdOf(req),
       action: ACCESS_ACTIONS.PERMISSIONS_UPDATED,
-      role: TA_COURSE_ROLE,
-      details: { permissions: sanitized },
+      role,
+      details: { permissions: overrides },
     });
 
+    const settings = await settingsService.getSettings(courseId);
     res.json({
       success: true,
-      message: "TA permissions updated",
-      permissions: getEffectiveTaPermissions(sanitized),
+      message: "Permissions updated",
+      overrides,
+      permissions: resolveAllPermissions(role, [overrides, roleDefaultLayer(role, settings)]),
     });
   } catch (error) {
-    console.error("Error updating TA permissions:", error);
-    res.status(500).json({ success: false, error: "Failed to update TA permissions" });
+    console.error("Error updating member permissions:", error);
+    res.status(500).json({ success: false, error: "Failed to update permissions" });
   }
 };
 
@@ -352,6 +393,19 @@ const getCourseUsersHandler = async (req, res) => {
     const ownedSections = await getSectionsOwnedByUser(courseId, req.user._id || req.user.id);
     const ownedSectionIds = new Set(ownedSections.map((s) => s.sectionId));
 
+    // Staff rows carry their permission settings for the Users page editor.
+    const [course, settings] = await Promise.all([
+      getCourseById(courseId),
+      settingsService.getSettings(courseId),
+    ]);
+    const ownerId = course?.owner ? String(course.owner) : null;
+    const permissionRoleOf = (memberId, courseRole) => {
+      if (courseRole === "faculty") {
+        return String(memberId) === ownerId ? COURSE_ROLES.OWNER : COURSE_ROLES.INSTRUCTOR;
+      }
+      return courseRole === "ta" ? COURSE_ROLES.TA : COURSE_ROLES.STAFF;
+    };
+
     const users = [];
     for (const courseUser of courseUsers) {
       // The full user document is only for the role checks below. Rows carry
@@ -363,15 +417,25 @@ const getCourseUsersHandler = async (req, res) => {
       const courseRole = resolveCourseRole(userDoc, courseUser, userIsFaculty);
 
       // Instructors, TAs, and genuine staff are course-level members and
-      // visible to every instructor. TA rows carry their effective permission
-      // map so the Users page can prefill the permissions editor, plus the
-      // role they revert to if the designation is removed.
+      // visible to every instructor. Their rows carry the role permissions are
+      // judged by, their own settings and the result, so the Users page can
+      // show and edit them. TA rows also carry the role they revert to if the
+      // designation is removed.
       if (courseRole !== "student") {
-        const row = { ...member, courseRole };
-        if (courseRole === "ta") {
-          row.taPermissions = getEffectiveTaPermissions(courseUser.taPermissions);
-          row.baseRole = baseCourseRole(userDoc);
-        }
+        const { permissions: _stored, taPermissions: _legacy, ...visible } = member;
+        const permissionRole = permissionRoleOf(courseUser.userId, courseRole);
+        const overrides = personalLayer(permissionRole, courseUser);
+        const roleDefaults = roleDefaultLayer(permissionRole, settings);
+        const row = {
+          ...visible,
+          courseRole,
+          permissionRole,
+          permissionOverrides: overrides,
+          // What they would get with no settings of their own.
+          defaultPermissions: resolveAllPermissions(permissionRole, [roleDefaults]),
+          permissions: resolveAllPermissions(permissionRole, [overrides, roleDefaults]),
+        };
+        if (courseRole === "ta") row.baseRole = baseCourseRole(userDoc);
         users.push(row);
         continue;
       }
@@ -648,6 +712,6 @@ module.exports = {
   removeUserFromCourseHandler,
   promoteUserToTaHandler,
   demoteTaToStudentHandler,
-  updateTaPermissionsHandler,
+  updateMemberPermissionsHandler,
   getCourseAccessLogHandler,
 };

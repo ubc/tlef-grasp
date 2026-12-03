@@ -38,8 +38,6 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn().mockResolvedValue({ courseName: 'CHEM 121' }),
 }));

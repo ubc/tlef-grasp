@@ -31,8 +31,6 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 jest.mock('../../src/utils/parse-in-worker', () => ({ parseInWorker: jest.fn() }));

@@ -126,101 +126,108 @@ export const PATH_PERMISSION = Object.fromEntries(
 export const firstAllowedPath = (can) =>
   PAGE_PERMISSIONS.find((page) => can(page.key))?.path || "/student-dashboard";
 
-// Co-instructor permissions: what the course owner's Settings tab lets them
-// switch off for other instructors. The owner and app administrators always
-// have full access. A permission is on unless the stored map sets it to false.
-export const CO_INSTRUCTOR_PERMISSIONS = [
-  {
-    key: "courseMaterials",
-    label: "Course Materials",
-    icon: "fa-upload",
-    path: "/course-materials",
-    description: "Upload and manage course source materials.",
-  },
-  {
-    key: "questionGeneration",
-    label: "Question Generation",
-    icon: "fa-wand-magic-sparkles",
-    path: "/question-generation",
-    description: "Generate questions from learning objectives with AI.",
-  },
-  {
-    key: "questionBank",
-    label: "Question Bank",
-    icon: "fa-book",
-    path: "/question-bank",
-    description: "View and manage the saved question library.",
-  },
-  {
-    key: "createQuiz",
-    label: "Create Quizzes",
-    icon: "fa-clipboard-list",
-    path: null,
-    description:
-      "Create new quizzes. Scheduling existing quizzes is always allowed.",
-  },
-  {
-    key: "settings",
-    label: "Settings",
-    icon: "fa-cog",
-    path: "/settings",
-    description:
-      "Open course settings, prompts, and the invite code. The Co-Instructor Permissions tab stays owner-only.",
-  },
+// ---------------------------------------------------------------------------
+// Editing permissions (Settings → Role permissions, Users → Permissions).
+//
+// Each editable role has a course default for every key it can hold, and each
+// person can be set differently from that default. Stored maps hold only what
+// differs; the server checks every map before storing it.
+
+const CATALOG = Object.fromEntries(catalog.permissions.map((perm) => [perm.key, perm]));
+
+// The roles whose permissions can be set, as Settings and the Users page name them.
+export const EDITABLE_ROLES = [
+  { id: "instructor", label: "Co-instructors" },
+  { id: "staff", label: "Staff" },
+  { id: "ta", label: "TAs" },
 ];
 
-// TA permissions: instructors switch individual pages on or off per TA, per
-// course. The map is stored on the TA's course membership. TAs can only ever
-// hold the keys the catalogue opens to them; nothing else can be switched on,
-// and the API refuses it too. Open a new page to TAs by adding "ta" to its
-// roles in shared/permission-catalog.json.
-export const TA_GRANTABLE_PERMISSION_KEYS = PERMISSION_KEYS.filter((key) =>
-  isOpenToRole("ta", key)
-);
+const ACTION_LABELS = {
+  approveQuestions: "Approve questions",
+  deleteQuestions: "Delete questions",
+  createQuiz: "Create quizzes",
+  shiftDeadlines: "Schedule quizzes",
+  gradeAttempts: "Grade attempts",
+  gradeExport: "Download grades",
+  manageRoster: "Add and remove people",
+  manageTaRoles: "Manage TAs",
+  accessLog: "Access history",
+  manageSections: "Manage sections",
+  enrollmentCode: "Invite code",
+  editGenerationSettings: "AI generation settings",
+  managePermissions: "Manage permissions",
+  removeInstructors: "Remove instructors",
+  archiveCourse: "Archive course",
+  renameCourse: "Rename course",
+};
 
-export const isTaGrantable = (key) => TA_GRANTABLE_PERMISSION_KEYS.includes(key);
+const LABELS = {
+  ...Object.fromEntries(PAGE_PERMISSIONS.map((page) => [page.key, page.label])),
+  ...ACTION_LABELS,
+};
 
-// What the instructor's TA-permissions editor offers.
-export const TA_GRANTABLE_PERMISSIONS = PAGE_PERMISSIONS.filter((page) =>
-  isTaGrantable(page.key)
-);
+export const permissionLabel = (key) => LABELS[key] || key;
+export const permissionDescription = (key) => CATALOG[key]?.description || "";
 
-const taPermissionMap = (allowedKeys) =>
-  TA_GRANTABLE_PERMISSIONS.reduce((map, perm) => {
-    map[perm.key] = allowedKeys.includes(perm.key);
-    return map;
-  }, {});
-
-// Presets fill in the checkbox grid; the instructor can fine-tune afterwards.
-// A preset is offered only once every page it grants is grantable, and not
-// when it would grant exactly what an earlier preset does.
-const PRESET_DEFINITIONS = [
+// How the editors group keys. Keys no role can be given (owner-only ones,
+// such as managing permissions) are not listed: there is nothing to set.
+export const PERMISSION_GROUPS = [
+  { id: "pages", label: "Pages", keys: PAGE_PERMISSIONS.map((page) => page.key) },
+  { id: "questions", label: "Questions", keys: ["approveQuestions", "deleteQuestions"] },
   {
-    id: "full",
-    label: "Full Access",
-    description: "Everything a TA can do: all pages and features.",
-    keys: TA_GRANTABLE_PERMISSION_KEYS,
+    id: "quizzes",
+    label: "Quizzes and grades",
+    keys: ["createQuiz", "shiftDeadlines", "gradeAttempts", "gradeExport"],
   },
-  {
-    id: "grader",
-    label: "Grader",
-    description: "Scores and student-reported question flags only.",
-    keys: ["dashboard", "quizScores", "questionFlags"],
-  },
-  {
-    id: "content",
-    label: "Content Assistant",
-    description: "Materials, question generation, and the question bank.",
-    keys: ["dashboard", "courseMaterials", "questionGeneration", "questionBank"],
-  },
+  { id: "people", label: "People", keys: ["manageRoster", "manageTaRoles", "accessLog"] },
+  { id: "course", label: "Course", keys: ["manageSections", "enrollmentCode"] },
 ];
 
-const sameKeys = (a, b) => a.length === b.length && a.every((key) => b.includes(key));
+// The keys a role can be given, in editor order.
+export const editableKeys = (role) =>
+  PERMISSION_GROUPS.flatMap((group) => group.keys).filter((key) => isOpenToRole(role, key));
 
-export const TA_PERMISSION_PRESETS = PRESET_DEFINITIONS.filter(
-  (preset, index) =>
-    preset.keys.every(isTaGrantable) &&
-    !PRESET_DEFINITIONS.slice(0, index).some(
-      (earlier) => earlier.keys.every(isTaGrantable) && sameKeys(earlier.keys, preset.keys)
-    )
-).map(({ keys, ...preset }) => ({ ...preset, permissions: taPermissionMap(keys) }));
+// A key's value for a role before anything is stored.
+export const catalogDefault = (role, key) =>
+  isOpenToRole(role, key) && !(CATALOG[key].defaultOff || []).includes(role);
+
+// The course defaults as saved. Courses whose owner has not saved per-role
+// defaults keep the one map that used to apply to instructors and staff.
+const savedRoleDefaults = (settings, role) => {
+  const saved = settings?.permissionDefaults?.[role];
+  if (saved) return saved;
+  if (role === "instructor" || role === "staff") return settings?.coInstructorPermissions || {};
+  return {};
+};
+
+// On/off for every key each role can be given, as the course defaults stand.
+export const roleDefaultsGrid = (settings) =>
+  Object.fromEntries(
+    EDITABLE_ROLES.map(({ id }) => {
+      const saved = savedRoleDefaults(settings, id);
+      return [
+        id,
+        Object.fromEntries(
+          editableKeys(id).map((key) => [
+            key,
+            typeof saved[key] === "boolean" ? saved[key] : catalogDefault(id, key),
+          ])
+        ),
+      ];
+    })
+  );
+
+// The grid with nothing changed from the catalogue.
+export const catalogDefaultsGrid = () => roleDefaultsGrid({ permissionDefaults: { instructor: {}, staff: {}, ta: {} } });
+
+// What Settings saves: for every role, only the keys set differently from the
+// catalogue. Every role is sent, so the old co-instructor map stops applying.
+export const toPermissionDefaults = (grid) =>
+  Object.fromEntries(
+    EDITABLE_ROLES.map(({ id }) => [
+      id,
+      Object.fromEntries(
+        Object.entries(grid[id] || {}).filter(([key, value]) => value !== catalogDefault(id, key))
+      ),
+    ])
+  );

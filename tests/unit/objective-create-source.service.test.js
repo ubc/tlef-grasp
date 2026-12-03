@@ -17,9 +17,6 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-  ...jest.requireActual('../../src/utils/ta-permissions'),
-}));
 
 const { ObjectId } = require('mongodb');
 const databaseService = require('../../src/services/database');

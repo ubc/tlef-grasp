@@ -22,8 +22,6 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 const objectiveService = require('../../src/services/objective');
 const courseAccess = require('../../src/utils/course-access');

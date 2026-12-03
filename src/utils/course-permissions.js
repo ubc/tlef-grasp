@@ -16,14 +16,20 @@
  * 2. Does that role hold a permission key? (hasCoursePermission)
  *      admin, owner                 → always
  *      key not open to the role     → never  (shared/permission-catalog.json)
- *      otherwise                    → the person's override, else the course
- *                                     default for the role, else on
+ *      otherwise, the first of      → the person's own setting
+ *                                   → the course default for their role
+ *                                   → the catalogue default (on, unless
+ *                                     `defaultOff` names the role)
  *
- * Where the stored maps live today (no data has moved):
- *   - instructor and staff course defaults: course settings
- *     `coInstructorPermissions`, which the owner edits in Settings.
- *   - TA per-person overrides: the membership's `taPermissions`.
- * In both, only an explicit `false` turns a key off.
+ * Where the stored maps live:
+ *   - Course defaults per role: course setting `permissionDefaults`
+ *     ({ instructor, staff, ta }), edited by the owner in Settings. Courses
+ *     that never saved it fall back to the older `coInstructorPermissions`
+ *     for instructors and staff.
+ *   - A person's own settings: their membership's `permissions`. TA
+ *     memberships written before it existed hold `taPermissions`, which is
+ *     read the same way (and moved across at startup).
+ * Every map holds only explicit booleans for keys the role can hold.
  *
  * Handlers call assertCoursePermission (or canInCourse, or the
  * requireCoursePermission middleware), which cache the lookup on the request.
@@ -136,19 +142,90 @@ async function getCoursePermissionRole(user, courseId) {
   return staff;
 }
 
+// Roles whose permissions can be set per course and per person.
+const EDITABLE_ROLES = Object.freeze([COURSE_ROLES.INSTRUCTOR, COURSE_ROLES.STAFF, COURSE_ROLES.TA]);
+
+/**
+ * A person's own permission settings, from their membership.
+ * @returns {Object}
+ */
+function personalLayer(role, membership) {
+  if (membership?.permissions) return membership.permissions;
+  // Written before `permissions` existed; moved across at startup.
+  if (role === COURSE_ROLES.TA && membership?.taPermissions) return membership.taPermissions;
+  return {};
+}
+
+/**
+ * The course default for a role, from course settings.
+ * @returns {Object}
+ */
+function roleDefaultLayer(role, settings) {
+  const saved = settings?.permissionDefaults?.[role];
+  if (saved) return saved;
+  // Courses whose owner has not saved per-role defaults yet keep the single
+  // map that applied to instructors and staff before.
+  if (role === COURSE_ROLES.INSTRUCTOR || role === COURSE_ROLES.STAFF) {
+    return settings?.coInstructorPermissions || {};
+  }
+  return {};
+}
+
 /**
  * The stored maps that apply to a role, most specific first.
  * @returns {Promise<Object[]>}
  */
 async function storedLayers(role, membership, courseId) {
-  if (role === COURSE_ROLES.TA) {
-    return [membership?.taPermissions || {}];
+  if (!EDITABLE_ROLES.includes(role)) return [];
+  const settings = await settingsService.getSettings(courseId);
+  return [personalLayer(role, membership), roleDefaultLayer(role, settings)];
+}
+
+const isPlainObject = (value) =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * A permission map as it may be stored for a role: booleans only, for keys
+ * the role can hold. Returns null when the map has anything else, so a
+ * caller can refuse it rather than store part of it.
+ * @param {string} role - 'instructor', 'staff' or 'ta'
+ * @param {*} map
+ * @returns {Object|null}
+ */
+function sanitizePermissionMap(role, map) {
+  if (!EDITABLE_ROLES.includes(role) || !isPlainObject(map)) return null;
+  const clean = {};
+  for (const [key, value] of Object.entries(map)) {
+    if (typeof value !== 'boolean' || !isOpenToRole(role, key)) return null;
+    clean[key] = value;
   }
-  if (role === COURSE_ROLES.INSTRUCTOR || role === COURSE_ROLES.STAFF) {
-    const settings = await settingsService.getSettings(courseId);
-    return [settings?.coInstructorPermissions || {}];
+  return clean;
+}
+
+/**
+ * Course defaults as they may be stored: { instructor, staff, ta }, each a
+ * valid map for its role. Returns null when anything is wrong.
+ * @returns {Object|null}
+ */
+function sanitizePermissionDefaults(defaults) {
+  if (!isPlainObject(defaults)) return null;
+  const clean = {};
+  for (const [role, map] of Object.entries(defaults)) {
+    const cleanMap = sanitizePermissionMap(role, map);
+    if (!cleanMap) return null;
+    clean[role] = cleanMap;
   }
-  return [];
+  return clean;
+}
+
+/**
+ * Every key resolved for a role from stored maps already loaded.
+ * @returns {Object} key -> boolean
+ */
+function resolveAllPermissions(role, layers = []) {
+  const permissions = {};
+  for (const key of PERMISSION_KEYS) permissions[key] = resolvePermission(role, key, layers);
+  return permissions;
 }
 
 /**
@@ -191,9 +268,7 @@ async function hasCoursePermission(user, courseId, key) {
 async function getCoursePermissions(user, courseId) {
   const { role, membership } = await getCoursePermissionRole(user, courseId);
   const layers = role ? await storedLayers(role, membership, courseId) : [];
-  const permissions = {};
-  for (const key of PERMISSION_KEYS) permissions[key] = resolvePermission(role, key, layers);
-  return { role, permissions };
+  return { role, permissions: resolveAllPermissions(role, layers) };
 }
 
 // Resolved role and stored maps, cached on the request per course so a
@@ -251,9 +326,7 @@ async function coursePermissionsFor(req, courseId) {
   const { role, layers } = req?.user && courseId
     ? await contextFor(req, courseId)
     : { role: null, layers: [] };
-  const permissions = {};
-  for (const key of PERMISSION_KEYS) permissions[key] = resolvePermission(role, key, layers);
-  return { role, permissions };
+  return { role, permissions: resolveAllPermissions(role, layers) };
 }
 
 const REFUSED = "You don't have permission to do this in this course.";
@@ -301,11 +374,17 @@ module.exports = {
   COURSE_ROLES,
   TA_COURSE_ROLE,
   PERMISSION_KEYS,
+  EDITABLE_ROLES,
   isOpenToRole,
   getCourseStaffRole,
   getCoursePermissionRole,
   isCourseOwner,
   resolvePermission,
+  resolveAllPermissions,
+  personalLayer,
+  roleDefaultLayer,
+  sanitizePermissionMap,
+  sanitizePermissionDefaults,
   hasCoursePermission,
   getCoursePermissions,
   canInCourse,

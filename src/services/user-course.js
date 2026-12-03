@@ -313,6 +313,9 @@ const getCourseUsers = async (courseId) => {
                 userId: membership.userId,
                 courseId: membership.courseId,
                 courseRole: membership.courseRole,
+                // The person's own permission settings (see
+                // utils/course-permissions.js); older TA rows hold taPermissions.
+                permissions: membership.permissions,
                 taPermissions: membership.taPermissions,
                 // Membership provenance (issue #115): how and when this
                 // person got in, and who let them in if it was by hand.
@@ -471,14 +474,16 @@ const setUserCourseRole = async (userId, courseId, courseRole, meta = {}) => {
 };
 
 /**
- * Replace the TA permission map on a membership document. Stored under
- * taPermissions (key -> boolean); pass null to clear it (e.g. on demotion).
+ * Replace a member's own permission settings for one course. Stored under
+ * `permissions` (key -> boolean), holding only what differs from the course
+ * default for their role; pass null to clear it (on a role change, or to go
+ * back to the course defaults). Also drops the older `taPermissions` field.
  * @param {string|ObjectId} userId - User ID
  * @param {string|ObjectId} courseId - Course ID
  * @param {Object|null} permissions - Sanitized permission map, or null to clear
  * @returns {Promise} Update result
  */
-const setUserCourseTaPermissions = async (userId, courseId, permissions) => {
+const setUserCoursePermissions = async (userId, courseId, permissions) => {
     try {
         const db = await databaseService.connect();
         const collection = db.collection("grasp_user_course");
@@ -493,15 +498,45 @@ const setUserCourseTaPermissions = async (userId, courseId, permissions) => {
                 { userId: String(userId), courseId: String(courseId) }
             ]
         };
-        const update = permissions
-            ? { $set: { taPermissions: permissions } }
-            : { $unset: { taPermissions: '' } };
+        const update = permissions && Object.keys(permissions).length > 0
+            ? { $set: { permissions }, $unset: { taPermissions: '' } }
+            : { $unset: { permissions: '', taPermissions: '' } };
         return collection.updateOne(filter, update);
     } catch (error) {
-        console.error("Error setting user course TA permissions:", error);
+        console.error("Error setting user course permissions:", error);
         throw error;
     }
 };
+
+/**
+ * TA maps used to be saved whole: every page, on or off. Move each into
+ * `permissions`, keeping only the pages switched off, so the TA keeps
+ * exactly the access they had and follows the course TA default for the
+ * rest. Safe to run more than once.
+ * @param {Object} db - Database handle
+ * @param {(key: string) => boolean} isTaKey - Whether a TA can hold the key
+ * @returns {Promise<number>} Memberships moved
+ */
+const migrateTaPermissionMaps = async (db, isTaKey) => {
+    const collection = db.collection("grasp_user_course");
+    const rows = await collection
+        .find({ taPermissions: { $exists: true } }, { projection: { taPermissions: 1, permissions: 1 } })
+        .toArray();
+    for (const row of rows) {
+        const switchedOff = Object.fromEntries(
+            Object.entries(row.taPermissions || {}).filter(
+                ([key, value]) => value === false && isTaKey(key)
+            )
+        );
+        // A row already holding `permissions` was saved by the new editor.
+        const update = row.permissions || Object.keys(switchedOff).length === 0
+            ? { $unset: { taPermissions: '' } }
+            : { $set: { permissions: switchedOff }, $unset: { taPermissions: '' } };
+        await collection.updateOne({ _id: row._id }, update);
+    }
+    return rows.length;
+};
+
 
 /**
  * Revoke the staff affiliation a TA promotion granted, once the user holds
@@ -692,7 +727,8 @@ module.exports = {
     isUserInCourse,
     getUserCourseMembership,
     setUserCourseRole,
-    setUserCourseTaPermissions,
+    setUserCoursePermissions,
+    migrateTaPermissionMaps,
     countTaMemberships,
     revokePromotedStaffIfNoTaCourses,
     getStudentCourses,

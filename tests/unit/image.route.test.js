@@ -21,8 +21,6 @@ jest.mock("../../src/services/course", () => ({
 jest.mock("../../src/services/user-course", () => ({
   isUserInCourse: jest.fn(),
 }));
-jest.mock("../../src/utils/ta-permissions", () => ({
-}));
 jest.mock("../../src/utils/auth", () => ({
   ROLES: { FACULTY: "faculty", STAFF: "staff", STUDENT: "student" },
 }));

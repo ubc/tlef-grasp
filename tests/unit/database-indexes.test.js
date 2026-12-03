@@ -58,6 +58,9 @@ describe('initializeCollections index definitions', () => {
           createIndex: jest.fn().mockResolvedValue(undefined),
           dropIndex: jest.fn().mockResolvedValue(undefined),
           updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+          updateOne: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+          // The startup move of old TA permission maps finds none.
+          find: jest.fn(() => ({ toArray: jest.fn().mockResolvedValue([]) })),
           indexes: jest.fn().mockResolvedValue(rawUserIndexes),
         });
       }

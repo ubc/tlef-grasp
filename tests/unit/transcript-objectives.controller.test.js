@@ -18,8 +18,6 @@ jest.mock('../../src/services/material', () => ({ getMaterialBySourceId: mockGet
 jest.mock('../../src/services/material-outline', () => ({ getOutline: mockGetOutline }));
 jest.mock('../../src/services/settings', () => ({ getSettings: mockGetSettings }));
 jest.mock('../../src/utils/course-access', () => ({ hasStaffAccessInCourse: mockHasStaffAccessInCourse }));
-jest.mock('../../src/utils/ta-permissions', () => ({
-}));
 
 const {
   generateTranscriptObjectivesHandler,

@@ -20,7 +20,12 @@ import {
   MoodleConnectionPanel,
   PanoptoConnectionPanel,
 } from "../components/lms/LmsConnectionPanels";
-import { CO_INSTRUCTOR_PERMISSIONS } from "../lib/permissions";
+import {
+  catalogDefaultsGrid,
+  roleDefaultsGrid,
+  toPermissionDefaults,
+} from "../lib/permissions";
+import RolePermissionsGrid from "./settings/RolePermissionsGrid";
 import { PROMPT_FIELDS, visiblePromptFields } from "../lib/prompts";
 import { CalmSpinner } from "../components/ui/progress";
 
@@ -104,11 +109,9 @@ export default function Settings() {
           : "general"
   );
   const [prompts, setPrompts] = useState(() => buildPromptState());
-  // Co-instructor permission toggles (owner only). Default every feature to
-  // enabled; the stored map only carries explicit restrictions.
-  const [coInstructorPerms, setCoInstructorPerms] = useState(() =>
-    Object.fromEntries(CO_INSTRUCTOR_PERMISSIONS.map((perm) => [perm.key, true]))
-  );
+  // Course permission defaults per role (owner only): on/off for every key
+  // each role can be given.
+  const [roleGrid, setRoleGrid] = useState(catalogDefaultsGrid);
   // Generation controls (owner only). Empty effort means "use the deployment
   // default"; the automatic fix runs unless the owner turns it off.
   const [reasoningEffort, setReasoningEffort] = useState(() => buildEffortState());
@@ -158,16 +161,7 @@ export default function Settings() {
     }
     setReasoningEffort(buildEffortState(settings.reasoningEffort));
     setAutoFixEnabled(settings.autoFixEnabled !== false);
-    if (settings.coInstructorPermissions) {
-      setCoInstructorPerms(() =>
-        Object.fromEntries(
-          CO_INSTRUCTOR_PERMISSIONS.map((perm) => [
-            perm.key,
-            settings.coInstructorPermissions[perm.key] !== false,
-          ])
-        )
-      );
-    }
+    setRoleGrid(roleDefaultsGrid(settings));
   }, [settings]);
 
   const saveMutation = useSaveCourseSettings(courseId, {
@@ -192,7 +186,7 @@ export default function Settings() {
       prompts: Object.fromEntries(promptFields.map((field) => [field.key, prompts[field.key]])),
       // Co-instructor permissions and the generation controls are sent only
       // by someone who may change them; the server strips them otherwise.
-      ...(canManagePermissions ? { coInstructorPermissions: coInstructorPerms } : {}),
+      ...(canManagePermissions ? { permissionDefaults: toPermissionDefaults(roleGrid) } : {}),
       ...(canEditGeneration
         ? {
             // Drop the stages left on "Default" so an unset stage keeps
@@ -236,18 +230,18 @@ export default function Settings() {
     ...(canEditGeneration
       ? [{ id: "generation", icon: "fa-wand-magic-sparkles", label: "AI Generation" }]
       : []),
-    // Control what co-instructors can access in this course.
+    // What co-instructors, staff and TAs can do in this course by default.
     ...(canManagePermissions
-      ? [{ id: "permissions", icon: "fa-user-shield", label: "Co-Instructor Permissions" }]
+      ? [{ id: "permissions", icon: "fa-user-shield", label: "Role Permissions" }]
       : []),
   ];
 
-  const toggleCoInstructorPerm = (key) =>
-    setCoInstructorPerms((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleRolePermission = (role, key) =>
+    setRoleGrid((prev) => ({ ...prev, [role]: { ...prev[role], [key]: !prev[role][key] } }));
 
-  // Defaults grant co-instructors full access: every permission enabled.
-  const coInstructorPermsAtDefault = CO_INSTRUCTOR_PERMISSIONS.every(
-    (perm) => coInstructorPerms[perm.key] !== false
+  // Nothing changed from the catalogue for any role.
+  const rolePermsAtDefault = Object.values(toPermissionDefaults(roleGrid)).every(
+    (changed) => Object.keys(changed).length === 0
   );
 
   // Default state: every stage deferring to the deployment, review-fix running.
@@ -263,12 +257,10 @@ export default function Settings() {
     );
   };
 
-  const handleResetCoInstructorPerms = () => {
-    setCoInstructorPerms(
-      Object.fromEntries(CO_INSTRUCTOR_PERMISSIONS.map((perm) => [perm.key, true]))
-    );
+  const handleResetRolePerms = () => {
+    setRoleGrid(catalogDefaultsGrid());
     showToast(
-      "Co-instructor permissions restored to defaults — click Save All Changes to apply.",
+      "Role permissions restored to defaults — click Save All Changes to apply.",
       "info"
     );
   };
@@ -551,53 +543,24 @@ export default function Settings() {
 
       {activeTab === "permissions" && canManagePermissions && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-ink">Co-Instructor Permissions</h2>
-          <p className="mt-1 mb-6 text-sm text-muted">
-            Choose what co-instructors (faculty who joined this course with the invite
-            code) can access. You and app administrators always have full access.
-            Dashboard, My Sections, Quizzes, and Quiz Scores are always available;
-            scheduling quizzes is always allowed. Click{" "}
+          <h2 className="text-lg font-semibold text-ink">Role Permissions</h2>
+          <p className="mt-1 mb-4 text-sm text-muted">
+            Choose what co-instructors, staff and TAs can do in this course by
+            default. You and app administrators always have full access, and
+            some permissions stay with you alone (archiving, AI generation
+            settings, these permissions). To give one person something
+            different, use <span className="font-semibold text-ink">Permissions</span> on
+            the Users page. Click{" "}
             <span className="font-semibold text-ink">Save All Changes</span> to apply.
           </p>
 
-          <div className="divide-y divide-gray-100">
-            {CO_INSTRUCTOR_PERMISSIONS.map((perm) => {
-              const enabled = coInstructorPerms[perm.key] !== false;
-              return (
-                <div key={perm.key} className="flex items-center justify-between gap-4 py-4">
-                  <div className="flex items-start gap-3">
-                    <i className={`fas ${perm.icon} mt-0.5 w-5 text-center text-muted`} />
-                    <div>
-                      <p className="text-sm font-medium text-ink">{perm.label}</p>
-                      <p className="text-xs text-muted">{perm.description}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={enabled}
-                    aria-label={`Allow co-instructors: ${perm.label}`}
-                    onClick={() => toggleCoInstructorPerm(perm.key)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
-                      enabled ? "bg-primary" : "bg-gray-200"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                        enabled ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <RolePermissionsGrid grid={roleGrid} onToggle={toggleRolePermission} />
 
           <div className="mt-4">
             <button
               type="button"
-              onClick={handleResetCoInstructorPerms}
-              disabled={coInstructorPermsAtDefault}
+              onClick={handleResetRolePerms}
+              disabled={rolePermsAtDefault}
               className={`${secondaryBtnClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <i className="fas fa-undo" /> Reset to Defaults

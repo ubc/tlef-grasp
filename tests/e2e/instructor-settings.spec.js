@@ -70,64 +70,58 @@ test.describe('Instructor course settings (seeded course)', () => {
     await expect(promptField).toHaveValue(/.+/);
   });
 
-  test('owner sees co-instructor permission switches and can toggle one', async ({
+  test('owner sees the role permissions grid and can toggle a cell', async ({
     page,
   }) => {
     await selectSeededCourse(page, { role: 'instructor' });
     await page.goto('/settings');
 
-    await page
-      .getByRole('button', { name: 'Co-Instructor Permissions' })
-      .click();
+    await page.getByRole('button', { name: 'Role Permissions' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Co-Instructor Permissions' })
+      page.getByRole('heading', { name: 'Role Permissions' })
     ).toBeVisible();
 
-    const firstSwitch = page.getByRole('switch').first();
-    await expect(firstSwitch).toBeVisible();
-    const before = await firstSwitch.getAttribute('aria-checked');
+    // One checkbox per role and key that role can be given: a TA can never
+    // be given Settings, so that cell has none.
+    const grid = page.getByRole('table', { name: 'Course defaults for each role' });
+    await expect(grid.getByRole('checkbox', { name: 'Co-instructors: Approve questions' })).toBeVisible();
+    await expect(grid.getByRole('checkbox', { name: 'TAs: Settings' })).toHaveCount(0);
 
-    // Toggle flips the switch state locally; toggle back and never save, so
-    // the stored permissions are untouched.
-    await firstSwitch.click();
-    await expect(firstSwitch).toHaveAttribute(
-      'aria-checked',
-      before === 'true' ? 'false' : 'true'
-    );
-    await firstSwitch.click();
-    await expect(firstSwitch).toHaveAttribute('aria-checked', before);
+    // Toggle flips the cell locally; toggle back and never save, so the
+    // stored defaults are untouched.
+    const cell = grid.getByRole('checkbox', { name: 'TAs: Question Bank' });
+    const before = await cell.isChecked();
+    await cell.click();
+    await expect(cell).toBeChecked({ checked: !before });
+    await cell.click();
+    await expect(cell).toBeChecked({ checked: before });
   });
 
-  test('owner can reset co-instructor permissions to defaults', async ({
-    page,
-  }) => {
+  test('owner can reset role permissions to defaults', async ({ page }) => {
     await selectSeededCourse(page, { role: 'instructor' });
     await page.goto('/settings');
 
-    await page
-      .getByRole('button', { name: 'Co-Instructor Permissions' })
-      .click();
+    await page.getByRole('button', { name: 'Role Permissions' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Co-Instructor Permissions' })
+      page.getByRole('heading', { name: 'Role Permissions' })
     ).toBeVisible();
 
-    // Defaults grant full access (every switch on), so Reset starts disabled.
+    // Nothing is switched off by default, so Reset starts disabled.
     const reset = page.getByRole('button', { name: 'Reset to Defaults' });
     await expect(reset).toBeDisabled();
 
     // Turn a permission off: this diverges from defaults and enables Reset.
-    const firstSwitch = page.getByRole('switch').first();
-    await expect(firstSwitch).toHaveAttribute('aria-checked', 'true');
-    await firstSwitch.click();
-    await expect(firstSwitch).toHaveAttribute('aria-checked', 'false');
+    const cell = page.getByRole('checkbox', { name: 'Staff: Quiz Scores' });
+    await expect(cell).toBeChecked();
+    await cell.click();
+    await expect(cell).not.toBeChecked();
     await expect(reset).toBeEnabled();
 
-    // Reset flips every switch back on and disables itself again. Never saved,
-    // so the stored permissions are untouched.
+    // Reset turns every cell back on and disables itself again. Never saved,
+    // so the stored defaults are untouched.
     await reset.click();
-    await expect(firstSwitch).toHaveAttribute('aria-checked', 'true');
-    for (const sw of await page.getByRole('switch').all()) {
-      await expect(sw).toHaveAttribute('aria-checked', 'true');
+    for (const box of await page.getByRole('checkbox').all()) {
+      await expect(box).toBeChecked();
     }
     await expect(reset).toBeDisabled();
   });

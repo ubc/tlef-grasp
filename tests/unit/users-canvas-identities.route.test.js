@@ -21,7 +21,7 @@ jest.mock('../../src/services/user-course', () => {
     isUserInCourse: jest.fn(),
     getUserCourseMembership: jest.fn(),
     setUserCourseRole: jest.fn(),
-    setUserCourseTaPermissions: jest.fn(),
+    setUserCoursePermissions: jest.fn(),
     countTaMemberships: jest.fn(),
     revokePromotedStaffIfNoTaCourses: (...args) => require('../fixtures/ta-demotion').revokeViaMocks(...args),
   };
