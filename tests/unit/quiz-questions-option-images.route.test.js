@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // GET /api/quiz/:quizId/questions with option images (issue #146): staff get
 // the stored image ref; anyone the answers are withheld from gets only the
 // file id and the alt text, since the stored filename could name the answer.
@@ -19,9 +22,6 @@ jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn().mockResolvedValue(false),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/middleware/auth', () => ({
   requireRole: () => (_req, _res, next) => next(),
   requirePageRole: () => (_req, _res, next) => next(),
@@ -36,7 +36,6 @@ jest.mock('../../src/services/quiz-session', () => ({
 }));
 
 const quizService = require('../../src/services/quiz');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { resolveStudentQuizAccess } = require('../../src/services/student-quiz-access');
 const quizSessionService = require('../../src/services/quiz-session');
 const quizRouter = require('../../src/routes/quiz');
@@ -81,7 +80,7 @@ describe('GET /api/quiz/:quizId/questions option images', () => {
   });
 
   it('gives staff the stored option image', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp()).get('/api/quiz/quiz-1/questions');
 
@@ -90,7 +89,7 @@ describe('GET /api/quiz/:quizId/questions option images', () => {
   });
 
   it('gives staff the same question text students see (#223)', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     quizService.getQuizQuestions.mockResolvedValue([
       { ...question, _id: 'wizard-1', title: 'Benzene', stem: 'Which structure is benzene?' },
       { ...question, _id: 'ai-1', stem: 'Select the best answer:' },
@@ -108,7 +107,7 @@ describe('GET /api/quiz/:quizId/questions option images', () => {
   });
 
   it('withholds the filename along with the feedback and the answer', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
 
     const res = await request(buildApp()).get('/api/quiz/quiz-1/questions');
 
@@ -124,7 +123,7 @@ describe('GET /api/quiz/:quizId/questions option images', () => {
   });
 
   it('serves no questions of a quiz the student cannot open (issue #168)', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     resolveStudentQuizAccess.mockResolvedValue({
       success: false,
       status: 403,
@@ -165,7 +164,7 @@ describe('GET /api/quiz/:quizId/questions multiple-answer', () => {
   });
 
   it('gives staff the type and the correct letters in order', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp()).get('/api/quiz/quiz-1/questions');
 
@@ -181,7 +180,7 @@ describe('GET /api/quiz/:quizId/questions multiple-answer', () => {
   });
 
   it('withholds the correct letters, the feedback and the filename from a student', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
 
     const res = await request(buildApp()).get('/api/quiz/quiz-1/questions?approvedOnly=true');
 

@@ -19,7 +19,6 @@ const {
 const { getObjectiveWithMaterials, getDetailedObjectives } = require('../services/objective');
 const outlineService = require('../services/material-outline');
 const { renderOutlineBlock } = require('../utils/outline-text');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getLLMModel, getReviewModel, getLLMProvider } = require('../utils/llm-provider');
 const { generateStructured } = require('../utils/structured-llm');
 const { generationLimiter } = require('../utils/generation-limiter');
@@ -39,7 +38,11 @@ const {
   normalizeQuestionText,
 } = require('../utils/question-generation');
 const { DEFAULT_PROMPTS, QUESTION_OUTPUT_RULES, QUESTION_TYPES, GENERATED_QUESTION_TYPES, QUESTION_REVIEW_PROMPT, QUESTION_REVIEW_MULTIPLE_ANSWER_NOTE, QUESTION_REVIEW_CALCULATION_NOTE, QUESTION_REVIEW_MATERIAL_NOTE, QUESTION_FIX_PROMPT, MAX_QUESTIONS_PER_OBJECTIVE } = require('../constants/app-constants');
-const { assertCoursePermission } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertAnyCoursePermission,
+  assertCoursePermission,
+} = require('../utils/course-permissions');
 
 /**
  * Objective-generation context size that warrants a warning. Not a limit:
@@ -348,9 +351,7 @@ const searchRagHandler = async (req, res) => {
     if (!courseId) {
       return res.status(400).json({ error: "A courseId is required" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.materials))) return;
 
     console.log("=== RAG SEARCH REQUEST ===");
     console.log("Query:", query);

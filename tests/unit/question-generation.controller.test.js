@@ -16,9 +16,6 @@ jest.mock('../../src/services/settings', () => ({
 // generateQuestionsWithRagHandler now checks course membership before the
 // capability guards (H6) — those two fail open for a non-member, so neither
 // substituted for it.
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/llm-provider', () => ({
   getLLMModel: jest.fn(() => 'test-model'),
   getReviewModel: jest.fn(() => 'test-review-model'),

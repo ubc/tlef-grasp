@@ -31,8 +31,8 @@ describe('settings service', () => {
           value: 'Custom PowerPoint prompt',
         },
         {
-          name: 'co_instructor_permissions',
-          value: JSON.stringify({ settings: false, createQuiz: true }),
+          name: 'permission_defaults',
+          value: JSON.stringify({ instructor: { settings: false, createQuiz: true } }),
         },
       ]);
 
@@ -43,7 +43,7 @@ describe('settings service', () => {
           objectiveGenerationManual: DEFAULT_PROMPTS.objectiveGenerationManual,
           powerPointImageDescription: 'Custom PowerPoint prompt',
         },
-        coInstructorPermissions: { settings: false, createQuiz: true },
+        permissionDefaults: { instructor: { settings: false, createQuiz: true } },
       });
     });
 
@@ -58,11 +58,11 @@ describe('settings service', () => {
     });
 
     it('falls back to defaults when stored JSON is missing or malformed', async () => {
-      mockSettingsCollection([{ name: 'co_instructor_permissions', value: '{also bad' }]);
+      mockSettingsCollection([{ name: 'permission_defaults', value: '{also bad' }]);
 
       await expect(settingsService.getSettings('course-1')).resolves.toMatchObject({
         prompts: DEFAULT_PROMPTS,
-        coInstructorPermissions: {},
+        permissionDefaults: {},
       });
     });
 
@@ -108,6 +108,7 @@ describe('settings service', () => {
           // Retired: must be dropped like any other unsupported key rather than
           // written back to a row nothing reads.
           bloomTypePreferences: { Create: ['open-ended'] },
+          // Moved into permissionDefaults at startup; never written again.
           coInstructorPermissions: { settings: false },
           ignored: { nested: 'value' },
         })
@@ -156,20 +157,6 @@ describe('settings service', () => {
               $set: {
                 name: 'prompt_powerpoint_image_description',
                 value: 'Updated PowerPoint prompt',
-                courseId: 'course-1',
-                updatedAt: expect.any(Date),
-              },
-            },
-            upsert: true,
-          },
-        },
-        {
-          updateOne: {
-            filter: { name: 'co_instructor_permissions', courseId: 'course-1' },
-            update: {
-              $set: {
-                name: 'co_instructor_permissions',
-                value: JSON.stringify({ settings: false }),
                 courseId: 'course-1',
                 updatedAt: expect.any(Date),
               },

@@ -21,9 +21,6 @@ jest.mock("../../src/services/quiz-schedule", () => ({
   getSchedulesForQuiz: jest.fn(),
   resolveWindow: jest.fn(),
 }));
-jest.mock("../../src/utils/course-access", () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock("../../src/services/achievement", () => ({
   awardQuizAchievements: jest.fn(),
 }));
@@ -40,7 +37,6 @@ jest.mock("../../src/services/quiz-session", () => ({
 
 const quizService = require("../../src/services/quiz");
 const quizScheduleService = require("../../src/services/quiz-schedule");
-const { hasStaffAccessInCourse } = require("../../src/utils/course-access");
 const { getCourseById } = require("../../src/services/course");
 const databaseService = require("../../src/services/database");
 const quizSessionService = require("../../src/services/quiz-session");
@@ -150,7 +146,6 @@ async function getPreviousAnswers() {
 describe("resuming a quiz restores recorded answers without revealing wrong ones", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(false);
     quizSessionService.getOrCreateSession.mockResolvedValue({
       startedAt: new Date("2026-09-25T12:00:00.000Z"),
       expiresAt: new Date("2026-09-25T13:00:00.000Z"),

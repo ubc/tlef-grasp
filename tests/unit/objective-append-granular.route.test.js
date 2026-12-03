@@ -19,12 +19,7 @@ jest.mock('../../src/services/objective-material', () => ({
   getMaterialsForObjective: jest.fn(),
   assertWithinMaterialCap: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-
 const objectiveService = require('../../src/services/objective');
-const courseAccess = require('../../src/utils/course-access');
 const { appendGranularObjectivesHandler } = require('../../src/controllers/objective');
 
 const makeRes = () => {
@@ -43,7 +38,6 @@ describe('POST /api/objective/:id/granular', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(true);
     objectiveService.getObjectiveCourseId.mockResolvedValue(courseId);
     objectiveService.appendGranularObjectives.mockResolvedValue({
       parent: { _id: objectiveId },
@@ -69,7 +63,6 @@ describe('POST /api/objective/:id/granular', () => {
   });
 
   it('403s a user outside the course', async () => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
     await appendGranularObjectivesHandler(makeReq(entropy), res);

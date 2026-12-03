@@ -17,9 +17,6 @@ jest.mock('../../src/services/objective', () => ({
   getDetailedObjectives: jest.fn(),
 }));
 jest.mock('../../src/services/settings', () => ({ getSettings: mockGetSettings }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/llm-provider', () => ({
   getLLMModel: jest.fn(() => 'test-model'),
   getReviewModel: jest.fn(() => 'test-review-model'),

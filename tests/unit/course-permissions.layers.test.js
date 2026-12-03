@@ -24,6 +24,7 @@ jest.mock('../../src/services/user', () => ({
 }));
 
 const { getUserCourseMembership, migrateTaPermissionMaps } = require('../../src/services/user-course');
+const { migrateCoInstructorPermissions } = jest.requireActual('../../src/services/settings');
 const settingsService = require('../../src/services/settings');
 const {
   COURSE_ROLES,
@@ -96,20 +97,12 @@ describe('which stored map wins', () => {
 });
 
 describe('data saved before per-role defaults', () => {
-  it('applies the old co-instructor map to instructors and staff until defaults are saved', () => {
+  it('reads no defaults from the old co-instructor map, which is moved at startup', () => {
     const settings = { coInstructorPermissions: { questionBank: false } };
-    expect(roleDefaultLayer(COURSE_ROLES.INSTRUCTOR, settings)).toEqual({ questionBank: false });
-    expect(roleDefaultLayer(COURSE_ROLES.STAFF, settings)).toEqual({ questionBank: false });
-    expect(roleDefaultLayer(COURSE_ROLES.TA, settings)).toEqual({});
-  });
-
-  it('ignores the old map once defaults are saved for the role', () => {
-    const settings = {
-      coInstructorPermissions: { questionBank: false },
-      permissionDefaults: { instructor: {}, staff: { quizzes: false } },
-    };
     expect(roleDefaultLayer(COURSE_ROLES.INSTRUCTOR, settings)).toEqual({});
-    expect(roleDefaultLayer(COURSE_ROLES.STAFF, settings)).toEqual({ quizzes: false });
+    expect(
+      roleDefaultLayer(COURSE_ROLES.STAFF, { permissionDefaults: { staff: { quizzes: false } } })
+    ).toEqual({ quizzes: false });
   });
 
   it('reads an old TA map as that TA’s own settings', async () => {
@@ -259,5 +252,53 @@ describe('migrateTaPermissionMaps', () => {
     const { db, updates } = fakeDb([]);
     await expect(migrateTaPermissionMaps(db, isTaKey)).resolves.toBe(0);
     expect(updates).toEqual([]);
+  });
+});
+
+describe('migrateCoInstructorPermissions', () => {
+  const keepFor = (role, map) =>
+    Object.fromEntries(
+      Object.entries(map).filter(([key, value]) => typeof value === 'boolean' && isOpenToRole(role, key))
+    );
+
+  const fakeDb = (rows, savedFor = []) => {
+    const writes = [];
+    const collection = {
+      find: jest.fn(() => ({ toArray: async () => rows })),
+      findOne: jest.fn(async ({ courseId }) => (savedFor.includes(courseId) ? { value: '{}' } : null)),
+      updateOne: jest.fn(async (filter, update) => writes.push(['set', filter.courseId, JSON.parse(update.$set.value)])),
+      deleteOne: jest.fn(async ({ _id }) => writes.push(['delete', _id])),
+    };
+    return { db: { collection: () => collection }, writes };
+  };
+
+  it('turns the old map into per-role defaults, keeping what each role can hold', async () => {
+    const { db, writes } = fakeDb([
+      { _id: 'row-1', courseId: 'c1', value: JSON.stringify({ questionBank: false, approveQuestions: false, junk: 'x' }) },
+    ]);
+
+    await expect(migrateCoInstructorPermissions(db, keepFor)).resolves.toBe(1);
+
+    expect(writes).toEqual([
+      ['set', 'c1', {
+        instructor: { questionBank: false, approveQuestions: false },
+        // Staff can never approve, so that switch is not carried over.
+        staff: { questionBank: false },
+        ta: {},
+      }],
+      ['delete', 'row-1'],
+    ]);
+  });
+
+  it('keeps defaults a course already saved, and still removes the old row', async () => {
+    const { db, writes } = fakeDb([{ _id: 'row-2', courseId: 'c2', value: '{"questionBank":false}' }], ['c2']);
+    await migrateCoInstructorPermissions(db, keepFor);
+    expect(writes).toEqual([['delete', 'row-2']]);
+  });
+
+  it('treats a corrupt old map as empty', async () => {
+    const { db, writes } = fakeDb([{ _id: 'row-3', courseId: 'c3', value: '{not json' }]);
+    await migrateCoInstructorPermissions(db, keepFor);
+    expect(writes[0]).toEqual(['set', 'c3', { instructor: {}, staff: {}, ta: {} }]);
   });
 });

@@ -10,14 +10,8 @@ const coursePermissions = require('../fixtures/course-permissions-mock');
 
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 // Auth and permission checks are covered by their own suites.
-jest.mock('../../src/utils/course-access', () => ({
-  ...jest.requireActual('../../src/utils/course-access'),
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 const { ObjectId } = require('mongodb');
 const databaseService = require('../../src/services/database');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { saveQuestionHandler } = require('../../src/controllers/question');
 
 const COURSE_ID = new ObjectId().toString();
@@ -80,7 +74,6 @@ afterAll(() => {
 
 describe('POST /api/question/save ignores client-sent provenance', () => {
   it('saves the question without the source or importWarnings the client sent', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const { questions, collection, insertedId } = mockDb();
     const res = makeRes();
 
@@ -117,7 +110,6 @@ describe('POST /api/question/save ignores client-sent provenance', () => {
   });
 
   it('refuses a user without staff access in the course and saves nothing', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const { questions } = mockDb();
     const res = makeRes();
@@ -138,7 +130,6 @@ describe('POST /api/question/save with a deleted objective', () => {
   });
 
   it('saves the question orphaned and Draft, and reports it', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const { questions, insertedId } = mockDb();
     const res = makeRes();
 
@@ -151,7 +142,6 @@ describe('POST /api/question/save with a deleted objective', () => {
   });
 
   it('keeps the requested status when the objective exists', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const { questions } = mockDb();
     questions.findOne.mockResolvedValue({ parent: new ObjectId() });
     const res = makeRes();

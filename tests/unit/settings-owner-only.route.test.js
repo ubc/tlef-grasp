@@ -15,14 +15,9 @@ jest.mock('../../src/services/settings', () => ({
   updateSettings: jest.fn(),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 
 
 const settingsService = require('../../src/services/settings');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const settingsController = require('../../src/controllers/settings');
 
 function buildApp(user = { _id: 'user-1' }) {
@@ -44,7 +39,6 @@ const GENERATION_UPDATE = {
 
 describe('PUT /courses/:courseId/settings generation controls', () => {
   beforeEach(() => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     settingsService.updateSettings.mockResolvedValue({ success: true });
   });
 
@@ -78,12 +72,12 @@ describe('PUT /courses/:courseId/settings generation controls', () => {
     });
   });
 
-  it('still strips co-instructor permissions from a non-owner', async () => {
+  it('still strips permission defaults from a non-owner', async () => {
     coursePermissions.setRole('instructor');
 
     await request(buildApp())
       .put('/courses/course-1/settings')
-      .send({ coInstructorPermissions: { settings: true }, autoFixEnabled: false })
+      .send({ permissionDefaults: { instructor: { settings: true } }, autoFixEnabled: false })
       .expect(200);
 
     expect(settingsService.updateSettings).toHaveBeenCalledWith('course-1', {});

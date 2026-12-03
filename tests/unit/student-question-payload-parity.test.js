@@ -28,9 +28,6 @@ jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn().mockResolvedValue(false),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(false),
-}));
 jest.mock('../../src/middleware/auth', () => ({
   requireRole: () => (_req, _res, next) => next(),
   requirePageRole: () => (_req, _res, next) => next(),

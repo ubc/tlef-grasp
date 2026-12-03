@@ -124,21 +124,17 @@ describe('permission editors', () => {
     }
   });
 
-  it('show saved defaults, falling back to the old co-instructor map', () => {
-    const grid = roleDefaultsGrid({ coInstructorPermissions: { questionBank: false, approveQuestions: false } });
-    expect(grid.instructor.questionBank).toBe(false);
-    expect(grid.instructor.approveQuestions).toBe(false);
-    expect(grid.staff.questionBank).toBe(false);
-    // Staff can never approve, so the old map's key is not offered.
-    expect(grid.staff).not.toHaveProperty('approveQuestions');
-    expect(grid.ta.questionBank).toBe(true);
-
-    const saved = roleDefaultsGrid({
-      coInstructorPermissions: { questionBank: false },
-      permissionDefaults: { instructor: {}, staff: {}, ta: { courseMaterials: false } },
+  it('show the saved defaults over the catalogue', () => {
+    const grid = roleDefaultsGrid({
+      permissionDefaults: { instructor: { approveQuestions: false }, staff: {}, ta: { courseMaterials: false } },
     });
-    expect(saved.instructor.questionBank).toBe(true);
-    expect(saved.ta.courseMaterials).toBe(false);
+    expect(grid.instructor.approveQuestions).toBe(false);
+    expect(grid.instructor.questionBank).toBe(true);
+    expect(grid.staff).not.toHaveProperty('approveQuestions');
+    expect(grid.ta.courseMaterials).toBe(false);
+    expect(grid.ta.questionBank).toBe(true);
+    // Nothing saved: the catalogue.
+    expect(roleDefaultsGrid({})).toEqual(catalogDefaultsGrid());
   });
 
   it('save only what differs from the catalogue, for every role', () => {

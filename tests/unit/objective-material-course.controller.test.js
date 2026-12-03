@@ -19,10 +19,6 @@ jest.mock('../../src/services/material', () => ({
   isCanvasImportMaterial: jest.fn(() => false),
   findMaterialsOutsideCourse: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-
 const objectiveService = require('../../src/services/objective');
 const objectiveMaterialService = require('../../src/services/objective-material');
 const materialService = require('../../src/services/material');

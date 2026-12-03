@@ -70,7 +70,7 @@ describe('hasCoursePermission for instructors, owners and admins', () => {
     expect(getCourseById).not.toHaveBeenCalled();
 
     settingsService.getSettings.mockResolvedValueOnce({
-      coInstructorPermissions: { [PERMISSION_KEYS.COURSE_MATERIALS]: false },
+      permissionDefaults: { instructor: { [PERMISSION_KEYS.COURSE_MATERIALS]: false }, staff: { [PERMISSION_KEYS.COURSE_MATERIALS]: false } },
     });
 
     await expect(
@@ -92,7 +92,7 @@ describe('hasCoursePermission for instructors, owners and admins', () => {
     ).resolves.toBe(true);
 
     settingsService.getSettings.mockResolvedValueOnce({
-      coInstructorPermissions: { [PERMISSION_KEYS.QUESTION_BANK]: false },
+      permissionDefaults: { instructor: { [PERMISSION_KEYS.QUESTION_BANK]: false }, staff: { [PERMISSION_KEYS.QUESTION_BANK]: false } },
     });
 
     await expect(

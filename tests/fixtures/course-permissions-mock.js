@@ -81,6 +81,24 @@ function create() {
     return false;
   };
 
+  const canAnyInCourse = async (req, courseId, keys) => keys.some((key) => decide(req?.user, courseId, key));
+
+  const assertAnyCoursePermission = async (req, res, courseId, keys, message) => {
+    if (await canAnyInCourse(req, courseId, keys)) return true;
+    res.status(403).json({
+      success: false,
+      error: message || "You don't have permission to do this in this course.",
+    });
+    return false;
+  };
+
+  // The staff role, without ownership (an owner is an instructor here).
+  const getCourseStaffRole = async (user, courseId) => {
+    if (!user || !courseId) return { role: null, membership: null };
+    const { role } = roleOf(user);
+    return { role: role === 'owner' ? 'instructor' : role, membership: null };
+  };
+
   const requireCoursePermission = (key, { resolve } = {}) => async (req, res, next) => {
     try {
       if (!req.user) {
@@ -101,7 +119,10 @@ function create() {
     hasCoursePermission,
     courseRoleFor,
     coursePermissionsFor,
+    canAnyInCourse,
     assertCoursePermission,
+    assertAnyCoursePermission,
+    getCourseStaffRole,
     requireCoursePermission,
   };
 }

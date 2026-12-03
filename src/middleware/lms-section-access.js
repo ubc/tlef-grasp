@@ -1,4 +1,4 @@
-const { hasStaffAccessInCourse } = require('../utils/course-access');
+const { assertCoursePermission } = require('../utils/course-permissions');
 const { isAppAdministrator } = require('../utils/auth');
 const {
   getCourseSections,
@@ -13,12 +13,7 @@ const {
 async function requireOwnedSection(req, res, next) {
   try {
     const { courseId, sectionId } = req.params;
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: 'Staff access is not granted in this course',
-      });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'manageSections'))) return;
 
     const userId = req.user?._id || req.user?.id;
     const sections = await getSectionsOwnedByUser(courseId, userId);

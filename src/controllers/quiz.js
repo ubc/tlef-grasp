@@ -21,12 +21,16 @@ const { promptOf } = require('../utils/question-prompt');
 const { resolveQuestionType } = require('../utils/question-type');
 const { isUserInCourse } = require('../services/user-course');
 const { isAppAdministrator } = require('../utils/auth');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const quizSessionService = require('../services/quiz-session');
 const { resolveStudentQuizAccess } = require('../services/student-quiz-access');
 const studentQuizDelivery = require('../services/student-quiz-delivery');
 const { withoutImportFields, withoutQuizImportFields } = require('../utils/import-provenance');
-const { assertCoursePermission } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertCoursePermission,
+  canAnyInCourse,
+  courseRoleFor,
+} = require('../utils/course-permissions');
 
 function isBooleanIfPresent(value) {
   return value === undefined || typeof value === "boolean";
@@ -168,7 +172,7 @@ const getQuizzesByCourseHandler = async (req, res) => {
     }
     const allQuizzes = await quizService.getQuizzesByCourse(courseId);
     // Canvas import provenance (#140) is for instructors only.
-    const quizzes = await hasStaffAccessInCourse(req.user, courseId)
+    const quizzes = await canAnyInCourse(req, courseId, READ_ACCESS.quizzesAsStaff)
       ? allQuizzes
       : allQuizzes.filter((quiz) => quiz.published === true).map(withoutQuizImportFields);
     res.json({ success: true, quizzes });
@@ -208,7 +212,7 @@ const getStudentQuizOverviewHandler = async (req, res) => {
       .filter((quiz) => quiz.published === true);
 
     let active;
-    if (await hasStaffAccessInCourse(req.user, courseId)) {
+    if ((await courseRoleFor(req, courseId)) !== null) {
       // Instructors (staff/faculty/admins) aren't enrolled in a section — let
       // them preview every published quiz regardless of the per-section schedule.
       active = published;
@@ -309,7 +313,7 @@ const getQuizCalendarHandler = async (req, res) => {
     }
 
     const userId = getRequestUserId(req);
-    const studentAudience = !(await hasStaffAccessInCourse(req.user, courseId));
+    const studentAudience = !(await canAnyInCourse(req, courseId, READ_ACCESS.quizzesAsStaff));
     const allQuizzes = await quizService.getQuizzesByCourse(courseId);
     const quizzes = studentAudience
       ? allQuizzes.filter((quiz) => quiz.published === true)
@@ -748,7 +752,7 @@ const getQuizQuestionsHandler = async (req, res) => {
     if (!(await canAccessCourse(req, quiz.courseId))) {
       return res.status(403).json({ success: false, error: "You are not a member of this course" });
     }
-    const staffAccess = await hasStaffAccessInCourse(req.user, quiz.courseId);
+    const staffAccess = await canAnyInCourse(req, quiz.courseId, READ_ACCESS.quizzesAsStaff);
     // Redact for anyone who is not staff here, whatever the client asked for.
     const withholdAnswers = approvedOnlyBool || !staffAccess;
 

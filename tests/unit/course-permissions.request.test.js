@@ -20,7 +20,10 @@ const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
 const {
   PERMISSION_KEYS,
+  READ_ACCESS,
   canInCourse,
+  canAnyInCourse,
+  assertAnyCoursePermission,
   courseRoleFor,
   assertCoursePermission,
   requireCoursePermission,
@@ -29,6 +32,7 @@ const {
 const COURSE_ID = 'course-1';
 const INSTRUCTOR = { _id: 'prof-2', puid: 'prof-2', affiliation: ['faculty'] };
 const STUDENT = { _id: 'stu-1', puid: 'stu-1', affiliation: ['student'] };
+const TA = { _id: 'ta-1', puid: 'ta-1', affiliation: ['student', 'staff'], staffViaTaPromotion: true };
 
 const makeRes = () => {
   const res = {};
@@ -40,7 +44,7 @@ const makeRes = () => {
 beforeEach(() => {
   getUserCourseMembership.mockResolvedValue({ userId: 'prof-2', courseId: COURSE_ID });
   getCourseById.mockResolvedValue({ _id: COURSE_ID, owner: 'owner-1' });
-  settingsService.getSettings.mockResolvedValue({ coInstructorPermissions: { questionBank: false } });
+  settingsService.getSettings.mockResolvedValue({ permissionDefaults: { instructor: { questionBank: false }, staff: { questionBank: false } } });
 });
 
 describe('canInCourse', () => {
@@ -96,6 +100,46 @@ describe('assertCoursePermission', () => {
     ).resolves.toBe(false);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(res.json).toHaveBeenCalledWith({ success: false, error: 'Owner only' });
+  });
+});
+
+describe('reads that several pages share', () => {
+  it('only name catalogue keys', () => {
+    for (const keys of Object.values(READ_ACCESS)) {
+      for (const key of keys) expect(PERMISSION_KEYS).toContain(key);
+    }
+  });
+
+  it('let a TA read what the pages they can open show, and nothing else', async () => {
+    // A TA left with only the dashboard still sees its progress panel.
+    getUserCourseMembership.mockResolvedValue({
+      courseRole: 'ta',
+      permissions: { courseMaterials: false, questionGeneration: false, questionBank: false },
+    });
+    const req = { user: TA };
+    await expect(canAnyInCourse(req, COURSE_ID, READ_ACCESS.objectives)).resolves.toBe(true);
+    await expect(canAnyInCourse(req, COURSE_ID, READ_ACCESS.materials)).resolves.toBe(true);
+    await expect(canAnyInCourse(req, COURSE_ID, READ_ACCESS.questions)).resolves.toBe(true);
+    // Unpublished quizzes and answers, and course settings, stay closed.
+    await expect(canAnyInCourse(req, COURSE_ID, READ_ACCESS.quizzesAsStaff)).resolves.toBe(false);
+    await expect(canAnyInCourse(req, COURSE_ID, READ_ACCESS.questionExport)).resolves.toBe(false);
+    await expect(canInCourse(req, COURSE_ID, 'settings')).resolves.toBe(false);
+  });
+
+  it('refuse someone with none of the keys', async () => {
+    getUserCourseMembership.mockResolvedValue({
+      courseRole: 'ta',
+      permissions: { dashboard: false, courseMaterials: false, questionGeneration: false, questionBank: false },
+    });
+    const res = makeRes();
+    await expect(
+      assertAnyCoursePermission({ user: TA }, res, COURSE_ID, READ_ACCESS.materials)
+    ).resolves.toBe(false);
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  it('refuse students outright', async () => {
+    await expect(canAnyInCourse({ user: STUDENT }, COURSE_ID, READ_ACCESS.objectives)).resolves.toBe(false);
   });
 });
 

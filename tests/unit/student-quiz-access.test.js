@@ -20,10 +20,6 @@ jest.mock('../../src/services/quiz-schedule', () => ({
   resolveWindow: jest.fn(),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 jest.mock('../../src/models/questions/CalculationQuestion', () => ({
   resolveCalculationDisplayTemplate: jest.fn(),
   buildStudentCalculationInstance: jest.fn(),
@@ -56,7 +52,6 @@ jest.mock('../../src/services/quiz-session', () => ({
 
 const quizService = require('../../src/services/quiz');
 const quizScheduleService = require('../../src/services/quiz-schedule');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const achievementService = require('../../src/services/achievement');
 const { getCourseById } = require('../../src/services/course');
 const databaseService = require('../../src/services/database');
@@ -170,7 +165,6 @@ describe('student quiz access past the expiry window (#37)', () => {
   });
 
   beforeEach(() => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     quizService.getQuizById.mockResolvedValue(publishedQuiz());
     achievementService.awardQuizAchievements.mockResolvedValue([]);
     quizService.saveQuizScore.mockResolvedValue({});

@@ -12,9 +12,6 @@ const KEY_MAP = {
     'prompts.docxImageDescription': 'prompt_docx_image_description',
     'prompts.openEndedGrading': 'prompt_open_ended_grading',
     'prompts.fillInTheBlankGrading': 'prompt_fill_in_the_blank_grading',
-    // Superseded by permissionDefaults: still read for courses whose owner
-    // has not saved per-role defaults, never written.
-    'coInstructorPermissions': 'co_instructor_permissions',
     // Course permission defaults per role ({ instructor, staff, ta }). Only
     // someone holding managePermissions may change them.
     'permissionDefaults': 'permission_defaults',
@@ -44,7 +41,6 @@ const getSettings = async (courseId) => {
         // Reconstruct the hierarchical settings object
         const settings = {
             prompts: {},
-            coInstructorPermissions: {},
             // Empty until the owner saves per-role defaults.
             permissionDefaults: {},
             // Per-pipeline-stage reasoning effort. An absent stage falls back to
@@ -93,16 +89,15 @@ const getSettings = async (courseId) => {
             settings.autoFixEnabled = !(storedAutoFix === false || storedAutoFix === 'false');
         }
 
-        // Permission maps are stored as JSON strings; a corrupt one reads as
-        // empty, which leaves the catalogue defaults in charge.
-        for (const field of ['coInstructorPermissions', 'permissionDefaults']) {
-            const stored = settingsMap[KEY_MAP[field]];
-            if (!stored) continue;
+        // Stored as a JSON string; a corrupt one reads as empty, which leaves
+        // the catalogue defaults in charge.
+        const storedDefaults = settingsMap[KEY_MAP.permissionDefaults];
+        if (storedDefaults) {
             try {
-                const parsed = typeof stored === 'string' ? JSON.parse(stored) : stored;
-                settings[field] = parsed && typeof parsed === 'object' ? parsed : {};
+                const parsed = typeof storedDefaults === 'string' ? JSON.parse(storedDefaults) : storedDefaults;
+                settings.permissionDefaults = parsed && typeof parsed === 'object' ? parsed : {};
             } catch {
-                settings[field] = {};
+                settings.permissionDefaults = {};
             }
         }
 
@@ -167,6 +162,40 @@ const updateSettings = async (courseId, updateData) => {
 };
 
 /**
+ * Courses used to keep one co-instructor permission map that applied to
+ * instructors and staff alike. Turn each into per-role defaults, keeping for
+ * each role only the switches it can hold, and remove the old row. A course
+ * that already saved per-role defaults keeps them. Safe to run more than once.
+ * @param {Object} db - Database handle
+ * @param {(role: string, map: Object) => Object} keepFor - The part of a map a
+ *   role can hold
+ * @returns {Promise<number>} Courses moved
+ */
+const migrateCoInstructorPermissions = async (db, keepFor) => {
+    const collection = db.collection('grasp_settings');
+    const rows = await collection.find({ name: 'co_instructor_permissions' }).toArray();
+    for (const row of rows) {
+        const saved = await collection.findOne({ name: KEY_MAP.permissionDefaults, courseId: row.courseId });
+        if (!saved) {
+            let map = {};
+            try {
+                map = typeof row.value === 'string' ? JSON.parse(row.value) : (row.value || {});
+            } catch {
+                map = {};
+            }
+            const defaults = { instructor: keepFor('instructor', map), staff: keepFor('staff', map), ta: {} };
+            await collection.updateOne(
+                { name: KEY_MAP.permissionDefaults, courseId: row.courseId },
+                { $set: { name: KEY_MAP.permissionDefaults, value: JSON.stringify(defaults), courseId: row.courseId, updatedAt: new Date() } },
+                { upsert: true }
+            );
+        }
+        await collection.deleteOne({ _id: row._id });
+    }
+    return rows.length;
+};
+
+/**
  * How many courses store their own copy of each prompt, and how many of those
  * copies still match the current default. A stored copy overrides the default
  * for good, so a course that saved its settings before a default changed keeps
@@ -208,5 +237,6 @@ module.exports = {
     updateSettings,
     getStoredPromptCounts,
     resetPromptForAllCourses,
-    DEFAULT_PROMPTS
+    DEFAULT_PROMPTS,
+    migrateCoInstructorPermissions,
 };

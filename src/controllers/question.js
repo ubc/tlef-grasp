@@ -1,6 +1,5 @@
 const archiver = require('archiver');
 const { saveQuestion, updateQuestion, deleteQuestion, getQuestions } = require('../services/question');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getQuestionCourseId, getQuestion, findExistingQuestionIds } = require('../services/question');
 const quizService = require('../services/quiz');
 const { downloadImageBuffer } = require('../services/image');
@@ -26,7 +25,12 @@ const { filterH5PExportableQuestions, buildH5PPackage, labelText } = require('..
 const { toCanvasCalculation } = require('../utils/canvas-calculation-export');
 const { guardFormula } = require('../utils/csv');
 const databaseService = require('../services/database');
-const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertAnyCoursePermission,
+  assertCoursePermission,
+  canInCourse,
+} = require('../utils/course-permissions');
 
 // --- Objective enrichment for export ----------------------------------------
 
@@ -274,12 +278,7 @@ const getQuestionsHandler = async (req, res) => {
     }
 
     // Check if user is in course
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "User is not in course" 
-      });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.questions))) return;
 
     const questions = await getQuestions(courseId);
 
@@ -303,12 +302,7 @@ const getQuestionByIdHandler = async (req, res) => {
 
     const courseId = await getQuestionCourseId(questionId);
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "User is not in course" 
-      });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.questions))) return;
 
     const question = await getQuestion(questionId);
 
@@ -643,9 +637,7 @@ const exportQuestionsHandler = async (req, res) => {
     if (!course) {
       return res.status(400).json({ error: "Course ID is required to export" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, course))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, course, READ_ACCESS.questionExport))) return;
 
     // Two entry points: quiz export sends full question objects in `questions`;
     // individual export from the bank sends `questionIds`, and we fetch the full,

@@ -9,16 +9,11 @@ const mockGenerateStructured = jest.fn();
 const mockGetMaterialBySourceId = jest.fn();
 const mockGetOutline = jest.fn();
 const mockGetSettings = jest.fn();
-const mockHasStaffAccessInCourse = jest.fn();
-const mockAssertCoInstructorPermission = jest.fn();
-const mockAssertTaPermission = jest.fn();
 
 jest.mock('../../src/utils/structured-llm', () => ({ generateStructured: mockGenerateStructured }));
 jest.mock('../../src/services/material', () => ({ getMaterialBySourceId: mockGetMaterialBySourceId }));
 jest.mock('../../src/services/material-outline', () => ({ getOutline: mockGetOutline }));
 jest.mock('../../src/services/settings', () => ({ getSettings: mockGetSettings }));
-jest.mock('../../src/utils/course-access', () => ({ hasStaffAccessInCourse: mockHasStaffAccessInCourse }));
-
 const {
   generateTranscriptObjectivesHandler,
   buildTranscriptObjectivesPrompt,
@@ -85,9 +80,6 @@ afterAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.PANOPTO_OBJECTIVES_ENABLED = 'true';
-  mockHasStaffAccessInCourse.mockResolvedValue(true);
-  mockAssertCoInstructorPermission.mockResolvedValue(true);
-  mockAssertTaPermission.mockResolvedValue(true);
   mockGetSettings.mockResolvedValue({ prompts: {}, reasoningEffort: {} });
   mockGetMaterialBySourceId.mockResolvedValue(transcriptMaterial());
   mockGenerateStructured.mockResolvedValue({ content: JSON.stringify(relevantResponse), usage: {} });
@@ -236,7 +228,6 @@ describe('generateTranscriptObjectivesHandler', () => {
   });
 
   it('turns away someone without staff access to the course before reading anything', async () => {
-    mockHasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = buildResponse();
     await generateTranscriptObjectivesHandler(buildRequest(), res);

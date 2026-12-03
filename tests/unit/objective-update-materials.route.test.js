@@ -17,13 +17,8 @@ jest.mock('../../src/services/objective-material', () => ({
   updateObjectiveMaterialRelations: jest.fn(),
   getMaterialsForObjective: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-
 const objectiveService = require('../../src/services/objective');
 const objectiveMaterialService = require('../../src/services/objective-material');
-const courseAccess = require('../../src/utils/course-access');
 const { updateObjectiveHandler } = require('../../src/controllers/objective');
 
 const makeRes = () => {
@@ -35,7 +30,6 @@ const makeRes = () => {
 
 describe('PUT /api/objective/:id and material relations', () => {
   beforeEach(() => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(true);
   });
 
   // Materials belong to PUT /:id/materials. If this endpoint ever starts
@@ -82,7 +76,6 @@ describe('PUT /api/objective/:id and material relations', () => {
     const realCourseId = new ObjectId().toString();
     const attackerCourseId = new ObjectId().toString();
     objectiveService.getObjectiveCourseId.mockResolvedValue(realCourseId);
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
 
     const res = makeRes();

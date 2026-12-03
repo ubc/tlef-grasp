@@ -13,12 +13,10 @@ jest.mock("../../src/services/analytics", () => ({
   getObjectiveAnalytics: jest.fn(),
 }));
 jest.mock("../../src/services/quiz", () => ({ getQuizById: jest.fn() }));
-jest.mock("../../src/utils/course-access", () => ({ hasStaffAccessInCourse: jest.fn() }));
 jest.mock("../../src/utils/auth", () => ({ isFaculty: jest.fn() }));
 
 const analyticsService = require("../../src/services/analytics");
 const quizService = require("../../src/services/quiz");
-const { hasStaffAccessInCourse } = require("../../src/utils/course-access");
 const { isFaculty } = require("../../src/utils/auth");
 const analyticsRouter = require("../../src/routes/analytics");
 
@@ -39,7 +37,6 @@ function buildApp(user = { _id: "instructor-1" }) {
 
 describe("analytics routes", () => {
   beforeEach(() => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     isFaculty.mockResolvedValue(true);
     coursePermissions.setRole('instructor');
     analyticsService.canViewSection.mockResolvedValue(true);
@@ -81,7 +78,6 @@ describe("analytics routes", () => {
   });
 
   it("refuses faculty without access to the course", async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const response = await request(buildApp()).get(URL);
     expect(response.status).toBe(403);

@@ -35,9 +35,6 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
   fetchReadableText: jest.fn(),
   BlockedUrlError: class BlockedUrlError extends Error {},
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn().mockResolvedValue({ courseName: 'CHEM 121' }),
 }));

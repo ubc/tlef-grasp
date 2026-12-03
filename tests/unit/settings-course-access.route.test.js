@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 
@@ -6,13 +9,8 @@ jest.mock('../../src/services/settings', () => ({
   updateSettings: jest.fn(),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 
 const settingsService = require('../../src/services/settings');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const settingsController = require('../../src/controllers/settings');
 
 function buildApp(user = { _id: 'ta-1' }) {
@@ -25,23 +23,43 @@ function buildApp(user = { _id: 'ta-1' }) {
   return app;
 }
 
+// Course settings (prompts, permission defaults) are read by whoever holds
+// the settings key, the same key that opens the Settings page.
 describe('GET /courses/:courseId/settings course-scoped access', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  it('allows a TA to read settings in their TA course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+  it('lets an instructor read settings', async () => {
+    coursePermissions.setRole('instructor');
     settingsService.getSettings.mockResolvedValue({ prompts: {} });
 
     const response = await request(buildApp()).get('/courses/course-1/settings');
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
+    expect(coursePermissions.checks()).toEqual([{ courseId: 'course-1', key: 'settings' }]);
   });
 
-  it('blocks the same promoted account in another course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+  it('refuses a TA, who can never open Settings', async () => {
+    coursePermissions.setRole('ta');
+
+    const response = await request(buildApp()).get('/courses/course-1/settings');
+
+    expect(response.status).toBe(403);
+    expect(settingsService.getSettings).not.toHaveBeenCalled();
+  });
+
+  it('refuses a co-instructor whose settings key is off', async () => {
+    coursePermissions.setRole('instructor', { settings: false });
+
+    const response = await request(buildApp()).get('/courses/course-1/settings');
+
+    expect(response.status).toBe(403);
+  });
+
+  it('refuses someone with no role in the course', async () => {
+    coursePermissions.setRole(null);
 
     const response = await request(buildApp()).get('/courses/course-2/settings');
 

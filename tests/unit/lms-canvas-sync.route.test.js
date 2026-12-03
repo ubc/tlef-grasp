@@ -8,10 +8,6 @@ jest.mock('../../src/utils/course-permissions', () =>
 const express = require('express');
 const request = require('supertest');
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
 }));
@@ -29,7 +25,6 @@ jest.mock('../../src/services/lms-roster-sync', () => ({
   syncSectionRoster: jest.fn(),
 }));
 
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
 const { getCourseById } = require('../../src/services/course');
 const { getSectionsOwnedByUser } = require('../../src/services/course-section');
@@ -131,7 +126,6 @@ describe('POST /api/lms/canvas/.../sync-students', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(true);
     isAppAdministrator.mockResolvedValue(false);
     getCourseById.mockResolvedValue({ _id: 'course-1', archived: false });
     getSectionsOwnedByUser.mockResolvedValue([canvasSection()]);

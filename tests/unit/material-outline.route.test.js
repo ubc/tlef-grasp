@@ -14,9 +14,6 @@ jest.mock('../../src/services/material', () => ({
   setMaterialOutline: jest.fn(),
   clearMaterialOutline: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn() }));
 jest.mock('../../src/services/rag', () => ({
@@ -28,7 +25,6 @@ jest.mock('../../src/utils/parse-in-worker', () => ({ parseInWorker: jest.fn() }
 
 const outlineService = require('../../src/services/material-outline');
 const materialService = require('../../src/services/material');
-const courseAccess = require('../../src/utils/course-access');
 const {
   getMaterialOutlineHandler,
   generateMaterialOutlineHandler,

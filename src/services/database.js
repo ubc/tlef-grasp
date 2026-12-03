@@ -109,17 +109,26 @@ class DatabaseService {
       // TA permission maps used to be saved whole; keep only the pages each
       // TA has switched off, so they follow the course TA default for the
       // rest (issue #80). Required here: user-course requires this module.
+      // Likewise the single co-instructor map becomes per-role defaults.
       // A failure here must not stop the indexes below; until it succeeds the
-      // resolver still reads the old maps.
+      // resolver still reads old TA maps, and courses with an unmoved
+      // co-instructor map fall back to the catalogue defaults.
       try {
         const { migrateTaPermissionMaps } = require("./user-course");
+        const { migrateCoInstructorPermissions } = require("./settings");
         const catalog = require("../../shared/permission-catalog.json");
-        const taKeys = new Set(
-          catalog.permissions.filter((perm) => perm.roles.includes("ta")).map((perm) => perm.key)
+        const holds = (role, key) =>
+          catalog.permissions.some((perm) => perm.key === key && perm.roles.includes(role));
+        await migrateTaPermissionMaps(this.db, (key) => holds("ta", key));
+        await migrateCoInstructorPermissions(this.db, (role, map) =>
+          Object.fromEntries(
+            Object.entries(map || {}).filter(
+              ([key, value]) => typeof value === "boolean" && holds(role, key)
+            )
+          )
         );
-        await migrateTaPermissionMaps(this.db, (key) => taKeys.has(key));
       } catch (error) {
-        console.error("❌ Error moving TA permission maps:", error);
+        console.error("❌ Error moving stored permission maps:", error);
       }
       // Course codes are unique among LIVE courses only. Archiving releases a
       // course's code so next term's shell can reuse it — a plain unique index

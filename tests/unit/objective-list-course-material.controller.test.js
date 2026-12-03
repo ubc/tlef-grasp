@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 /**
  * The question generation page lists only objectives it can generate from:
  * questions must come from the course material, so an objective with none is
@@ -12,9 +15,6 @@ jest.mock('../../src/services/objective', () => ({
 }));
 jest.mock('../../src/services/objective-material', () => ({
   getMaterialsForObjective: jest.fn(),
-}));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/utils/auth', () => ({ isFaculty: jest.fn() }));
 

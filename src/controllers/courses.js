@@ -19,7 +19,6 @@ const { upsertCourseSection, transferSectionOwner, getCourseSections, upsertUser
 const materialService = require('../services/material');
 const questionService = require('../services/question');
 const { isFaculty, canUseEnrollmentCode } = require('../utils/auth');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 
 // Enrollment-code flows (browsing courses, joining with an invite code) are for
 // faculty, app administrators and SAML staff — not students, and not promoted
@@ -28,7 +27,11 @@ const { createOrUpdateUser, getUserByPuid, updateUserLegalName } = require('../s
 const ubcApiService = require('../services/ubcApiService');
 const { isCanvasConfigured } = require('../lms/canvas');
 const { buildCourseCode, campusDisplaySuffix } = require('../utils/slug');
-const { assertCoursePermission } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertAnyCoursePermission,
+  assertCoursePermission,
+} = require('../utils/course-permissions');
 
 const COURSE_ACCESS_CODE_LENGTH = 12;
 const COURSE_ACCESS_CHARS =
@@ -156,9 +159,7 @@ const getCourseMaterials = async (req, res) => {
     const { courseId } = req.params;
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.materials))) return;
     const materials = await materialService.getCourseMaterials(courseId);
     res.json({ success: true, materials });
   } catch (error) {
@@ -176,9 +177,7 @@ const getCourseQuestions = async (req, res) => {
     const { courseId } = req.params;
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.questions))) return;
     const questions = await questionService.getQuestions(courseId);
     res.json({ success: true, questions });
   } catch (error) {

@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 /**
  * The export tells the instructor which questions it left out (#63): the
  * X-Export-Left-Out header beside the file, or the error body when nothing at
@@ -51,12 +54,7 @@ jest.mock("../../src/utils/auth", () => ({
 jest.mock("../../src/services/image", () => ({
   downloadImageBuffer: jest.fn(),
 }));
-jest.mock("../../src/utils/course-access", () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 const archiver = require("archiver");
-const { hasStaffAccessInCourse } = require("../../src/utils/course-access");
 const questionRouter = require("../../src/routes/question");
 
 function buildApp() {
@@ -117,14 +115,14 @@ describe("export left-out report", () => {
 
   beforeEach(() => {
     archiver.instances.length = 0;
-    hasStaffAccessInCourse.mockReset().mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
   });
 
   test("exports are for the course's staff: anyone else gets a 403 before any work", async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const response = await exportAs("qti", [mc, calc]);
     expect(response.status).toBe(403);
-    expect(hasStaffAccessInCourse).toHaveBeenCalledWith({ _id: "faculty-1" }, "BIOL 200");
+    expect(coursePermissions.checks()).toContainEqual({ courseId: "BIOL 200", key: "questionBank" });
     expect(archiver.instances).toHaveLength(0);
   });
 

@@ -10,10 +10,6 @@ const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
 }));
@@ -42,7 +38,6 @@ jest.mock('../../src/services/material-ingest', () => ({
   ingestMaterialFile: jest.fn(),
 }));
 
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
 const { getCourseById } = require('../../src/services/course');
 const {
@@ -155,7 +150,6 @@ describe('Canvas course material import routes', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(true);
     isAppAdministrator.mockResolvedValue(false);
     coursePermissions.setRole('owner');
     getCourseById.mockResolvedValue({ _id: COURSE_ID, archived: false });
@@ -185,7 +179,6 @@ describe('Canvas course material import routes', () => {
     const send = (target, method, path) => request(target)[method.toLowerCase()](path);
 
     it.each(routes)('%s %s needs staff access in the course', async (method, path) => {
-      hasStaffAccessInCourse.mockResolvedValue(false);
       coursePermissions.setRole(null);
 
       const response = await send(app, method, path);

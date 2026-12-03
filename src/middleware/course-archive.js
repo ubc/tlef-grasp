@@ -6,8 +6,8 @@
  *
  *  1. Students, co-instructors, and TAs lose access outright. Hiding the course
  *     from their list is not enough: co-instructors and TAs are still members,
- *     so `hasStaffAccessInCourse` would keep giving them full API access to a
- *     course that had merely vanished from their sidebar.
+ *     so their course permissions would keep giving them full API access to
+ *     a course that had merely vanished from their sidebar.
  *  2. The owner keeps access, but read-only. That guarantee has to hold against
  *     a request, not against which buttons the client chose to render.
  *

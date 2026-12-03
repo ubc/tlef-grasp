@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require("express");
 const request = require("supertest");
 const { ObjectId } = require("mongodb");
@@ -44,9 +47,6 @@ jest.mock("../../src/utils/auth", () => ({
   isFaculty: jest.fn(),
 }));
 // Exports are staff-only; these tests are about images.
-jest.mock("../../src/utils/course-access", () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock("../../src/services/image", () => ({
   downloadImageBuffer: jest.fn(),
 }));
