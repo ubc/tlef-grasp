@@ -1,17 +1,17 @@
 // Behaviour snapshot for every course role x permission key (issue #80).
 //
-// Each `gate` below reproduces exactly what the controllers check today for
-// that key, always after hasStaffAccessInCourse, the way every handler does.
-// The expected table records who is allowed. The unified resolver in
-// utils/course-permissions.js must give the same answer for every cell, so
-// later phases can move call sites onto it without changing who can do what.
+// Each `gate` below reproduces exactly what a request has to pass today for
+// that key: the role the route or its mount requires (requireRole in
+// server.js and routes/*), then hasStaffAccessInCourse, then whatever the
+// handler checks. The expected table records who is allowed. The unified
+// resolver in utils/course-permissions.js must give the same answer for every
+// cell, so later phases can move call sites onto it without changing who can
+// do what.
 //
-// Cells marked CHANGED differ from the code before the unified resolver:
-//   - TAs are no longer caught by the co-instructor map (an owner switching a
-//     page off for co-instructors used to switch it off for every TA too).
-//   - TAs can no longer create, edit or delete quizzes through the API. The
-//     UI never offered it ("Creating and publishing stay instructor-only"),
-//     but the handlers only checked the co-instructor map.
+// The one cell marked CHANGED differs from the code before the unified
+// resolver: TAs are no longer caught by the co-instructor map (an owner
+// switching a page off for co-instructors used to switch it off for every TA
+// too).
 
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 jest.mock('../../src/services/user-course', () => ({
@@ -26,7 +26,7 @@ const { getUserCourseMembership, isUserInCourse } = require('../../src/services/
 const { getUserById } = require('../../src/services/user');
 const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
-const { isFaculty } = require('../../src/utils/auth');
+const { isFaculty, hasMinimumRole, ROLES } = require('../../src/utils/auth');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { hasCoInstructorPermission, isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const { hasTaPermission } = require('../../src/utils/ta-permissions');
@@ -92,32 +92,48 @@ const taOnly = (key) => async (user) => hasTaPermission(user, COURSE_ID, key);
 const coOnly = (key) => async (user) => hasCoInstructorPermission(user, COURSE_ID, key);
 const facultyOnly = async (user) => isFaculty(user);
 const managerOnly = async (user) => isCourseManager(user, COURSE_ID);
+const pass = async () => true;
+const all = (...gates) => async (user) => {
+  for (const gate of gates) if (!(await gate(user))) return false;
+  return true;
+};
+// requireRole on the route or its mount.
+const route = (minRole) => async (user) => hasMinimumRole(user, minRole);
+const STAFF_ROUTE = route(ROLES.STAFF);
+const FACULTY_ROUTE = route(ROLES.FACULTY);
 
 const GATES = {
-  // Pages gated by both maps (material.js, objective.js, question.js, rag-llm.js, ...)
-  courseMaterials: both('courseMaterials'),
-  questionGeneration: both('questionGeneration'),
-  questionBank: both('questionBank'),
-  settings: both('settings'),
+  // /api/material, /api/objective, /api/question, /api/rag-llm (STAFF mounts)
+  courseMaterials: all(STAFF_ROUTE, both('courseMaterials')),
+  questionGeneration: all(STAFF_ROUTE, both('questionGeneration')),
+  questionBank: all(STAFF_ROUTE, both('questionBank')),
+  // PUT /api/courses/:id/settings (STAFF route)
+  settings: all(STAFF_ROUTE, both('settings')),
   // Pages gated by the TA map only (quiz.js, users.js)
   dashboard: taOnly('dashboard'),
   quizzes: taOnly('quizzes'),
-  quizScores: taOnly('quizScores'),
-  questionFlags: taOnly('questionFlags'),
-  users: taOnly('users'),
+  quizScores: all(STAFF_ROUTE, taOnly('quizScores')),
+  questionFlags: all(STAFF_ROUTE, taOnly('questionFlags')),
+  users: all(STAFF_ROUTE, taOnly('users')),
   mySections: taOnly('mySections'),
-  // Gated by the co-instructor map only (quiz.js create/update/delete/publish)
-  createQuiz: coOnly('createQuiz'),
-  // isFaculty after the staff check (question.js, objective.js, courses.js, users.js, analytics)
+  // POST/PUT/DELETE /api/quiz and quiz questions (FACULTY routes)
+  createQuiz: all(FACULTY_ROUTE, coOnly('createQuiz')),
+  // PUT /api/quiz/:id/student/:userId/grade (FACULTY route)
+  gradeAttempts: all(FACULTY_ROUTE, taOnly('quizScores')),
+  // /api/quiz/course/:id/grade-export (FACULTY route, then section ownership)
+  gradeExport: all(FACULTY_ROUTE, pass),
+  // Quiz schedules and the bulk shift (FACULTY routes)
+  shiftDeadlines: FACULTY_ROUTE,
+  // isFaculty after the staff check (question.js, objective.js, courses.js, users.js)
   approveQuestions: facultyOnly,
   deleteQuestions: facultyOnly,
-  shiftDeadlines: facultyOnly,
-  analytics: facultyOnly,
   manageRoster: facultyOnly,
   manageTaRoles: facultyOnly,
   manageSections: facultyOnly,
   enrollmentCode: facultyOnly,
   accessLog: facultyOnly,
+  // /api/analytics (FACULTY mount, and isFaculty again in the handler)
+  analytics: all(FACULTY_ROUTE, facultyOnly),
   // isCourseManager (settings.js owner-only fields, courses.js archive, users.js)
   editGenerationSettings: managerOnly,
   managePermissions: managerOnly,
@@ -147,7 +163,9 @@ const EXPECTED = {
   questionFlags: NOT_TA,
   users: NOT_TA,
   mySections: NOT_TA,
-  createQuiz: NOT_TA, // CHANGED: TAs passed the API check before
+  createQuiz: INSTRUCTORS,
+  gradeAttempts: INSTRUCTORS,
+  gradeExport: INSTRUCTORS,
   approveQuestions: INSTRUCTORS,
   deleteQuestions: INSTRUCTORS,
   shiftDeadlines: INSTRUCTORS,
