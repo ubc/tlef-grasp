@@ -27,6 +27,7 @@
     { "key": "editGenerationSettings", "roles": [], "description": "Change reasoning effort and auto-fix for generation." },
     { "key": "managePermissions", "roles": [], "description": "Change permission defaults and per-person permissions." },
     { "key": "removeInstructors", "roles": [], "description": "Remove another instructor from the course." },
-    { "key": "archiveCourse", "roles": [], "description": "Archive and unarchive the course." }
+    { "key": "archiveCourse", "roles": [], "description": "Archive and unarchive the course." },
+    { "key": "renameCourse", "roles": [], "description": "Change the course nickname." }
   ]
 }

@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 jest.mock('../../src/services/material-outline', () => ({
   getOutline: jest.fn(),
   generateOutline: jest.fn(),
@@ -14,13 +17,7 @@ jest.mock('../../src/services/material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn() }));
@@ -83,7 +80,7 @@ describe('GET outline', () => {
   });
 
   it('403s without staff access', async () => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValueOnce(false);
+    coursePermissions.setRole(null);
     const res = buildRes();
 
     await getMaterialOutlineHandler(buildReq(), res);
@@ -119,7 +116,7 @@ describe('POST outline', () => {
   });
 
   it('403s without staff access', async () => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValueOnce(false);
+    coursePermissions.setRole(null);
     const res = buildRes();
 
     await generateMaterialOutlineHandler(buildReq(), res);

@@ -1,10 +1,9 @@
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require("../utils/ta-permissions");
 const { getObjectiveCourseId, getParentObjectives, getDetailedObjectives, getGranularObjectives, createObjective, updateObjective, appendGranularObjectives, getObjectiveDeletionImpact, deleteObjective } = require('../services/objective');
 const { updateObjectiveMaterialRelations, getMaterialsForObjective, assertWithinMaterialCap } = require('../services/objective-material');
 const { isFaculty } = require('../utils/auth');
 const { isCanvasImportMaterial, findMaterialsOutsideCourse } = require('../services/material');
+const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
 
 // Answer for materialIds that are not all this course's materials. Sent before
 // any write, so a rejected request changes nothing.
@@ -136,11 +135,7 @@ const createObjectiveHandler = async (req, res) => {
   try {
     const { name, granularObjectives, materialIds, courseId } = req.body;
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     if (!name || !name.trim()) {
       return res.status(400).json({
@@ -226,11 +221,7 @@ const updateObjectiveMaterials = async (req, res) => {
 
     const courseId = await getObjectiveCourseId(objectiveId);
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
     if (await rejectMaterialsOutsideCourse(res, materialIds, courseId)) return;
 
     await updateObjectiveMaterialRelations(
@@ -284,12 +275,8 @@ const updateObjectiveHandler = async (req, res) => {
       });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (questionAction === 'delete' && !(await isFaculty(req.user))) {
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
+    if (questionAction === 'delete' && !(await canInCourse(req, courseId, 'deleteQuestions'))) {
       return res.status(403).json({ error: QUESTION_DELETE_FORBIDDEN });
     }
 
@@ -354,11 +341,7 @@ const appendGranularObjectivesHandler = async (req, res) => {
       });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     const named = (Array.isArray(granularObjectives) ? granularObjectives : []).filter(
       (granular) => String(granular?.text || granular?.name || '').trim()
@@ -427,12 +410,12 @@ const deleteObjectiveHandler = async (req, res) => {
     // We still need to verify course permission for deletion.
     const courseId = await getObjectiveCourseId(objectiveId);
 
-    if (courseId && !(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (courseId && !(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (courseId && !(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (questionAction === 'delete' && !(await isFaculty(req.user))) {
+    if (courseId && !(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
+    // An objective with no course (orphaned) keeps the old faculty-only rule.
+    const mayDeleteQuestions = courseId
+      ? await canInCourse(req, courseId, 'deleteQuestions')
+      : await isFaculty(req.user);
+    if (questionAction === 'delete' && !mayDeleteQuestions) {
       return res.status(403).json({ error: QUESTION_DELETE_FORBIDDEN });
     }
 

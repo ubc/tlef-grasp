@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // The client pool decides whether to pause and shrink concurrency based on
 // this status. Flattening a 429 into a 500 makes "slow down" look like "broken".
 const express = require('express');
@@ -16,13 +18,7 @@ jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn().mockRes
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/utils/llm-provider', () => ({
   getLLMModel: jest.fn(() => 'test-model'),

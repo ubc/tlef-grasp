@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // POST /api/lms/canvas/courses/:courseId/sections/:sectionId/sync-students
 // (issue #113). The router is built with a fake Canvas namespace (the DI
 // factory used by lms-canvas.route.test.js) and a fake paging API client; the

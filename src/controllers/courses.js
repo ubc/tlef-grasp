@@ -20,8 +20,6 @@ const materialService = require('../services/material');
 const questionService = require('../services/question');
 const { isFaculty, canUseEnrollmentCode } = require('../utils/auth');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, isCourseManager, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
 
 // Enrollment-code flows (browsing courses, joining with an invite code) are for
 // faculty, app administrators and SAML staff — not students, and not promoted
@@ -30,6 +28,7 @@ const { createOrUpdateUser, getUserByPuid, updateUserLegalName } = require('../s
 const ubcApiService = require('../services/ubcApiService');
 const { isCanvasConfigured } = require('../lms/canvas');
 const { buildCourseCode, campusDisplaySuffix } = require('../utils/slug');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 const COURSE_ACCESS_CODE_LENGTH = 12;
 const COURSE_ACCESS_CHARS =
@@ -85,10 +84,9 @@ const getMyCourses = async (req, res) => {
  * Set or clear a course's nickname — the label that tells two shells of the
  * same course apart in the switcher.
  *
- * Owner-only (isCourseManager also admits app administrators). It is not a
- * co-instructor permission: the nickname is course-wide and every student sees
- * it, so it belongs to whoever owns the course rather than to anyone with a
- * write bit in it.
+ * Needs renameCourse, which only the owner and app administrators hold: the
+ * nickname is course-wide and every student sees it, so it belongs to whoever
+ * owns the course rather than to anyone with a write bit in it.
  */
 const updateCourseNicknameHandler = async (req, res) => {
   try {
@@ -102,9 +100,7 @@ const updateCourseNicknameHandler = async (req, res) => {
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
 
-    if (!(await isCourseManager(req.user, courseId))) {
-      return res.status(403).json({ error: "Only the course owner can rename a course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'renameCourse', "Only the course owner can rename a course"))) return;
 
     const stored = await updateCourseNickname(courseId, nickname);
     res.json({ success: true, nickname: stored, maxLength: MAX_NICKNAME_LENGTH });
@@ -203,11 +199,7 @@ const addCourseMaterial = async (req, res) => {
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
 
     const materialSourceId = sourceId || `m${Date.now()}`;
     await materialService.saveMaterial(materialSourceId, courseId, {
@@ -508,14 +500,8 @@ const joinCourseByEnrollmentCode = async (req, res) => {
 
 const getEnrollmentCode = async (req, res) => {
   try {
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ error: "Only faculty can view invite codes" });
-    }
     const { courseId } = req.params;
-    const userId = req.user._id || req.user.id;
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({ error: "You must be a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'enrollmentCode'))) return;
 
     let course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
@@ -534,14 +520,8 @@ const getEnrollmentCode = async (req, res) => {
 
 const regenerateEnrollmentCode = async (req, res) => {
   try {
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ error: "Only faculty can regenerate invite codes" });
-    }
     const { courseId } = req.params;
-    const userId = req.user._id || req.user.id;
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({ error: "You must be a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'enrollmentCode'))) return;
 
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
@@ -561,14 +541,8 @@ const regenerateEnrollmentCode = async (req, res) => {
 
 const getCourseSectionsHandler = async (req, res) => {
   try {
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ error: "Only faculty can view course sections" });
-    }
     const { courseId } = req.params;
-    const userId = req.user._id || req.user.id;
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({ error: "You must be a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'manageSections'))) return;
     const sections = await getCourseSections(courseId);
     res.json({ success: true, sections });
   } catch (error) {
@@ -579,14 +553,8 @@ const getCourseSectionsHandler = async (req, res) => {
 
 const getSectionStudentsHandler = async (req, res) => {
   try {
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ error: "Only faculty can view section students" });
-    }
     const { courseId, sectionId } = req.params;
-    const userId = req.user._id || req.user.id;
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({ error: "You must be a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'manageSections'))) return;
     const students = await getSectionStudents(courseId, sectionId);
     res.json({ success: true, students });
   } catch (error) {
@@ -597,11 +565,8 @@ const getSectionStudentsHandler = async (req, res) => {
 
 const addSectionsToCourseHandler = async (req, res) => {
   try {
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ error: "Only faculty can add sections to courses" });
-    }
-
     const { courseId } = req.params;
+    if (!(await assertCoursePermission(req, res, courseId, 'manageSections'))) return;
     const { sectionIds, academicPeriod, academicPeriodName, syncStudents = false } = req.body;
 
     if (!academicPeriod) {
@@ -619,9 +584,6 @@ const addSectionsToCourseHandler = async (req, res) => {
     // legacy one with no owner) is recorded with this user as its owner; one
     // that already has an owner keeps it (see upsertCourseSection).
     const userId = req.user._id || req.user.id;
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({ error: "You must be a member of this course to add sections" });
-    }
 
     const resolved = await resolveSectionsToCourse(sectionIds);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
@@ -899,10 +861,9 @@ const getArchivedCoursesHandler = async (req, res) => {
 };
 
 /**
- * Archive a course. Gated on isCourseManager, which is this codebase's standard
- * "who manages this course" test: the owner plus app administrators (the same
- * gate that guards the owner-only settings keys). A co-instructor cannot
- * archive a course however broad their co-instructor permissions are.
+ * Archive a course. Needs archiveCourse, which only the owner and app
+ * administrators hold. A co-instructor cannot archive a course however broad
+ * their co-instructor permissions are.
  */
 const archiveCourseHandler = async (req, res) => {
   try {
@@ -910,12 +871,7 @@ const archiveCourseHandler = async (req, res) => {
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
 
-    if (!(await isCourseManager(req.user, courseId))) {
-      return res.status(403).json({
-        error:
-          "Only the course owner or an app administrator can archive this course.",
-      });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'archiveCourse', "Only the course owner or an app administrator can archive this course."))) return;
     if (course.archived === true) {
       return res.status(409).json({ error: "Course is already archived" });
     }
@@ -943,12 +899,7 @@ const unarchiveCourseHandler = async (req, res) => {
     const course = await getCourseById(courseId);
     if (!course) return res.status(404).json({ error: "Course not found" });
 
-    if (!(await isCourseManager(req.user, courseId))) {
-      return res.status(403).json({
-        error:
-          "Only the course owner or an app administrator can unarchive this course.",
-      });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'archiveCourse', "Only the course owner or an app administrator can unarchive this course."))) return;
     if (course.archived !== true) {
       return res.status(409).json({ error: "Course is not archived" });
     }

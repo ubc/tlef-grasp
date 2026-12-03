@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // TA promotion/demotion endpoints (issue #40):
 // POST /api/users/course/:courseId/promote and /demote. Server-side
 // authorization: only faculty course members may change roles; promotion
@@ -70,6 +73,13 @@ const taUser = {
   staffViaTaPromotion: true,
 };
 const studentUser = { _id: 'stu-1', id: 'stu-1', puid: 'stu-1', affiliation: ['student'] };
+
+// Callers' roles in the course, for the shared permission mock.
+beforeEach(() => {
+  coursePermissions.setRoleFor(instructor._id, 'instructor');
+  coursePermissions.setRoleFor(taUser._id, 'ta');
+  coursePermissions.setRoleFor(studentUser._id, null);
+});
 
 function buildApp(user) {
   const app = express();
@@ -167,6 +177,7 @@ describe('GET /api/users/course/:courseId', () => {
   });
 
   it('blocks a promoted TA from viewing another course roster as staff', async () => {
+    coursePermissions.setRoleFor(taUser._id, null);
     userCourseService.isUserInCourse.mockResolvedValue(true);
     userCourseService.getUserCourseMembership.mockResolvedValue({
       userId: 'ta-1',
@@ -227,6 +238,7 @@ describe('POST /api/users/course/:courseId/promote', () => {
 
   it('rejects an instructor who is not a member of the course', async () => {
     userCourseService.isUserInCourse.mockResolvedValue(false);
+    coursePermissions.setRoleFor(instructor._id, null);
 
     const res = await request(buildApp(instructor)).post(promoteUrl).send({ userId: 'stu-1' });
 

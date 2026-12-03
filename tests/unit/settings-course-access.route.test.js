@@ -10,11 +10,6 @@ jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: { SETTINGS: 'settings' },
-}));
 
 const settingsService = require('../../src/services/settings');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');

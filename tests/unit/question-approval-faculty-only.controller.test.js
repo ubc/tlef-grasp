@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Approving a question is faculty-only: the status route refuses anyone else.
 // The save and edit routes took a client-supplied status as-is, so a TA (or
 // SAML staff) could approve through "Approve on save" — or any request naming
@@ -13,13 +16,7 @@ jest.mock('../../src/services/question', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration', QUESTION_BANK: 'questionBank' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration', QUESTION_BANK: 'questionBank' },
 }));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
@@ -55,6 +52,7 @@ describe('POST /api/question/save', () => {
 
   it('saves a non-faculty question as Draft even when it asks for Approved', async () => {
     isFaculty.mockResolvedValue(false);
+    coursePermissions.setRole('staff');
 
     await save(ta, [{ title: 'a', status: 'Approved' }, { title: 'b', status: 'approved' }]);
 
@@ -64,6 +62,7 @@ describe('POST /api/question/save', () => {
 
   it('keeps the status a faculty member chose', async () => {
     isFaculty.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     await save(instructor, [{ title: 'a', status: 'Approved' }]);
 
@@ -79,6 +78,7 @@ describe('PUT /api/question/:questionId', () => {
 
   it('refuses a non-faculty edit that approves the question', async () => {
     isFaculty.mockResolvedValue(false);
+    coursePermissions.setRole('staff');
 
     const res = await update(ta, { title: 'edited', status: 'Approved' });
 
@@ -88,6 +88,7 @@ describe('PUT /api/question/:questionId', () => {
 
   it('lets a non-faculty edit that leaves the question a Draft through', async () => {
     isFaculty.mockResolvedValue(false);
+    coursePermissions.setRole('staff');
 
     await update(ta, { title: 'edited', status: 'Draft' });
     await update(ta, { title: 'edited again' });
@@ -97,6 +98,7 @@ describe('PUT /api/question/:questionId', () => {
 
   it('lets faculty approve through an edit', async () => {
     isFaculty.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     await update(instructor, { title: 'edited', status: 'Approved' });
 

@@ -1,9 +1,8 @@
 const { ObjectId } = require("mongodb");
 const analyticsService = require("../services/analytics");
 const quizService = require("../services/quiz");
-const { hasStaffAccessInCourse } = require("../utils/course-access");
-const { isFaculty } = require("../utils/auth");
 const { CSV_BUILDERS } = require("../utils/analytics-csv");
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 /**
  * Analytics are faculty-only: staff and TAs are refused outright (this is not
@@ -17,15 +16,7 @@ async function assertAnalyticsAccess(req, res, courseId) {
     res.status(400).json({ success: false, error: "Invalid course id" });
     return false;
   }
-  if (!(await isFaculty(req.user))) {
-    res.status(403).json({ success: false, error: "Analytics are available to faculty only" });
-    return false;
-  }
-  if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-    res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    return false;
-  }
-  return true;
+  return assertCoursePermission(req, res, courseId, 'analytics');
 }
 
 /**

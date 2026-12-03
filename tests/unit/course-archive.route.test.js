@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Archiving is GRASP's soft delete. Two things about it are easy to get wrong
 // and are pinned here: only the owner may archive or unarchive, and unarchiving
 // has to cope with the course code having been released and re-taken while the
@@ -19,14 +22,8 @@ jest.mock('../../src/services/course', () => ({
   listArchivedCoursesForOwner: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: {},
-}));
 
 const courseService = require('../../src/services/course');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const coursesController = require('../../src/controllers/courses');
 
 const OWNER = { _id: 'owner-1' };
@@ -56,7 +53,7 @@ function buildApp(user = OWNER) {
 
 describe('POST /courses/:courseId/archive', () => {
   beforeEach(() => {
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
     courseService.archiveCourse.mockResolvedValue({ modifiedCount: 1 });
   });
 
@@ -75,7 +72,7 @@ describe('POST /courses/:courseId/archive', () => {
 
   it('refuses anyone who is not the owner or an app administrator', async () => {
     courseService.getCourseById.mockResolvedValue(LIVE);
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp({ _id: 'co-instructor' })).post(
       '/courses/course-1/archive'
@@ -112,7 +109,7 @@ describe('POST /courses/:courseId/archive', () => {
 
 describe('POST /courses/:courseId/unarchive', () => {
   beforeEach(() => {
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
     courseService.unarchiveCourse.mockResolvedValue({ modifiedCount: 1 });
     courseService.getCourseByCode.mockResolvedValue(null);
   });
@@ -183,7 +180,7 @@ describe('POST /courses/:courseId/unarchive', () => {
 
   it('refuses anyone who is not the owner or an app administrator', async () => {
     courseService.getCourseById.mockResolvedValue(ARCHIVED);
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp({ _id: 'co-instructor' })).post(
       '/courses/course-1/unarchive'

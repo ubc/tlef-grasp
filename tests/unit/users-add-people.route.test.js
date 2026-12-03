@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Manual course access (issue #115):
 //   GET  /api/users/search/not-in-course/:courseId?q=  — find an account by
 //        email or name (search-only, never a browsable list; instructors are
@@ -73,6 +76,13 @@ const taUser = {
   staffViaTaPromotion: true,
 };
 const studentUser = { _id: 'stu-1', id: 'stu-1', puid: 'stu-1', affiliation: ['student'] };
+
+// Callers' roles in the course, for the shared permission mock.
+beforeEach(() => {
+  coursePermissions.setRoleFor(instructor._id, 'instructor');
+  coursePermissions.setRoleFor(taUser._id, 'ta');
+  coursePermissions.setRoleFor(studentUser._id, null);
+});
 
 // Accounts that exist because their owners signed in once, but are in no course.
 const guestStudent = {
@@ -188,6 +198,7 @@ describe('GET /api/users/search/not-in-course/:courseId', () => {
 
   it('rejects an instructor who is not a member of the course', async () => {
     userCourseService.isUserInCourse.mockResolvedValue(false);
+    coursePermissions.setRoleFor(instructor._id, null);
 
     const res = await request(buildApp(instructor)).get(searchUrl).query({ q: 'guest' });
 
@@ -362,6 +373,7 @@ describe('GET /api/users/course/:courseId/access-log', () => {
 
   it('rejects an instructor who is not a member of the course', async () => {
     userCourseService.isUserInCourse.mockResolvedValue(false);
+    coursePermissions.setRoleFor(instructor._id, null);
 
     const res = await request(buildApp(instructor)).get(logUrl);
 

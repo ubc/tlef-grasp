@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // An edit must not make a question identical to another one under the same
 // learning objective. Before this, an instructor could keep the questions of a
 // deleted objective (orphaning them), re-import the quiz that recreated the
@@ -9,13 +11,8 @@ jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
   ...jest.requireActual('../../src/utils/ta-permissions'),
-  assertTaPermission: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),

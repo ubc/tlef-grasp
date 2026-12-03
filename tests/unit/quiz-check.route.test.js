@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // LLM grading paths of POST /api/quiz/:quizId/question/:questionId/check
 // (issue #45): open-ended answers are judged by the LLM with graceful
 // degradation to manual grading, and fill-in-the-blank answers get an LLM
@@ -51,8 +54,6 @@ jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUIZ_SCORES: 'quizScores', QUIZZES: 'quizzes', QUESTION_FLAGS: 'questionFlags' },
 }));
 jest.mock('../../src/services/course-section', () => ({
   getSectionsForViewer: jest.fn().mockResolvedValue({ seeAll: true, sections: [] }),
@@ -1042,6 +1043,7 @@ describe('PUT /api/quiz/:quizId/student/:userId/grade', () => {
   // resource already checked all three of these.
   it('403s when the caller has no staff access in the quiz\u2019s course', async () => {
     courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
 
     const res = await request(buildApp())
       .put(gradeUrl)

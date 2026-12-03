@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 /**
  * H3: editing or refetching a material must not be able to destroy it.
  *
@@ -36,13 +38,7 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials', QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials', QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn().mockResolvedValue({ courseName: 'CHEM 121' }),

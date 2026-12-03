@@ -2,14 +2,13 @@ const { saveMaterial, getCourseMaterials, getMaterialCourseId, deleteMaterial, r
 const { removeAllRelationsForMaterial } = require('../services/objective-material');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getCourseById } = require('../services/course');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require("../utils/ta-permissions");
 const ragService = require('../services/rag');
 const databaseService = require('../services/database');
 const outlineService = require('../services/material-outline');
 const { ingestMaterialFile } = require('../services/material-ingest');
 const { MaterialIngestError } = require('../utils/material-file-types');
 const { fetchReadableText, BlockedUrlError } = require('../utils/safe-fetch-url');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 const TITLE_ONLY_UPDATE_TYPES = new Set(['pdf', 'file']);
 
@@ -105,11 +104,7 @@ const saveMaterialHandler = async (req, res) => {
         const { sourceId, courseId, materialData } = req.body;
         const userId = req.user.id;
 
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
-        if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-        if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+        if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
 
         await saveMaterial(sourceId, courseId, materialData);
 
@@ -147,11 +142,7 @@ const deleteMaterialHandler = async (req, res) => {
             return res.status(404).json({ error: "Course current material attached to not found" });
         }
 
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
-        if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-        if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+        if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
 
         // Delete from RAG first
         try {
@@ -230,11 +221,7 @@ const updateMaterialHandler = async (req, res) => {
             return res.status(400).json({ error: "Course ID is required" });
         }
 
-        if (!(await hasStaffAccessInCourse(req.user, materialCourseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
-        if (!(await assertCoInstructorPermission(req, res, materialCourseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-        if (!(await assertTaPermission(req, res, materialCourseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+        if (!(await assertCoursePermission(req, res, materialCourseId, 'courseMaterials'))) return;
 
         // Validate required fields based on document type
         if (documentType === 'link') {
@@ -390,11 +377,7 @@ const refetchMaterialHandler = async (req, res) => {
             return res.status(400).json({ error: "Course ID is required" });
         }
 
-        if (!(await hasStaffAccessInCourse(req.user, materialCourseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
-        if (!(await assertCoInstructorPermission(req, res, materialCourseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-        if (!(await assertTaPermission(req, res, materialCourseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+        if (!(await assertCoursePermission(req, res, materialCourseId, 'courseMaterials'))) return;
 
         // Get course name for metadata
         let courseName = "Unknown Course";
@@ -491,11 +474,7 @@ const uploadFileHandler = async (req, res) => {
             return res.status(400).json({ error: "courseId is required" });
         }
 
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
-        if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-        if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+        if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
 
         // Parse, index, store and outline: the same step a Canvas import takes
         // (services/material-ingest.js).
@@ -528,12 +507,7 @@ const uploadFileHandler = async (req, res) => {
 /** Shared gate for the outline routes: staff access plus generation permissions. */
 const assertOutlineAccess = async (req, res) => {
     const courseId = await getMaterialCourseId(req.params.sourceId);
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-        res.status(403).json({ success: false, error: "User is not in course" });
-        return null;
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return null;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return null;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return null;
     return { courseId };
 };
 

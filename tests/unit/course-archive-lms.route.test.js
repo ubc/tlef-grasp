@@ -9,9 +9,6 @@ jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  isCourseManager: jest.fn(),
-}));
 
 jest.mock('../../src/services/lms-section-link', () => ({
   removeSectionLmsLink: jest.fn(),
@@ -26,7 +23,6 @@ jest.mock('../../src/services/quiz-question-flag', () => ({
 }));
 
 const { getCourseById } = require('../../src/services/course');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const lmsSectionLinkService = require('../../src/services/lms-section-link');
 const flagService = require('../../src/services/quiz-question-flag');
 const { resolveCourseFromFlag } = require('../../src/middleware/course-archive');
@@ -50,7 +46,6 @@ function buildApp(user = { _id: 'co-instructor' }) {
 describe('LMS routes on an archived course', () => {
   beforeEach(() => {
     getCourseById.mockReset();
-    isCourseManager.mockReset().mockResolvedValue(false);
     lmsSectionLinkService.removeSectionLmsLink.mockReset().mockResolvedValue(true);
   });
 
@@ -68,7 +63,6 @@ describe('LMS routes on an archived course', () => {
 
   it('refuses the owner too, since unlinking is a write', async () => {
     getCourseById.mockResolvedValue({ _id: COURSE_ID, archived: true });
-    isCourseManager.mockResolvedValue(true);
 
     const res = await request(buildApp({ _id: 'owner-1' })).delete(
       `/api/lms/courses/${COURSE_ID}/sections/${SECTION_ID}/link`

@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require("express");
 const request = require("supertest");
 
@@ -38,6 +41,7 @@ describe("analytics routes", () => {
   beforeEach(() => {
     hasStaffAccessInCourse.mockResolvedValue(true);
     isFaculty.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     analyticsService.canViewSection.mockResolvedValue(true);
     analyticsService.getCohortStudentIds.mockResolvedValue(["s1", "s2"]);
     analyticsService.getQuestionAnalytics.mockResolvedValue({
@@ -68,6 +72,7 @@ describe("analytics routes", () => {
 
   it("refuses staff and TAs even with staff access in the course", async () => {
     isFaculty.mockResolvedValue(false);
+    coursePermissions.setRole('staff');
 
     const response = await request(buildApp()).get(URL);
 
@@ -77,6 +82,7 @@ describe("analytics routes", () => {
 
   it("refuses faculty without access to the course", async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const response = await request(buildApp()).get(URL);
     expect(response.status).toBe(403);
   });
@@ -151,6 +157,7 @@ describe("analytics routes", () => {
 
   it.each(["quizzes", "objectives"])("refuses non-faculty on the %s view", async (view) => {
     isFaculty.mockResolvedValue(false);
+    coursePermissions.setRole('staff');
     const response = await request(buildApp()).get(`/api/analytics/course/${COURSE_ID}/${view}`);
     expect(response.status).toBe(403);
   });
@@ -198,6 +205,7 @@ describe("analytics routes", () => {
 
     it("refuses non-faculty", async () => {
       isFaculty.mockResolvedValue(false);
+      coursePermissions.setRole('staff');
       const response = await request(buildApp()).get(`${EXPORT_URL}/questions`);
       expect(response.status).toBe(403);
     });

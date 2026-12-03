@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 /**
  * H6: the three RAG endpoints that name a course had no course check.
  *
@@ -24,13 +27,7 @@ jest.mock('../../src/services/rag', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials', QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials', QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/services/llm', () => ({ isReady: jest.fn().mockReturnValue(true) }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn().mockResolvedValue({}) }));
@@ -55,7 +52,6 @@ const {
   deleteDocumentHandler,
 } = require('../../src/controllers/rag-llm');
 const { generateStructured } = require('../../src/utils/structured-llm');
-const { assertTaPermission } = require('../../src/utils/ta-permissions');
 const { getMaterialCourseId } = require('../../src/services/material');
 
 const makeRes = () => {
@@ -77,6 +73,7 @@ afterAll(() => jest.restoreAllMocks());
 describe('POST /api/rag-llm/add-document', () => {
   it('refuses a course the caller has no staff access in', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await addDocumentToRagHandler(
@@ -98,7 +95,7 @@ describe('POST /api/rag-llm/add-document', () => {
       makeRes()
     );
 
-    expect(hasStaffAccessInCourse).toHaveBeenCalledWith(user, 'my-course');
+    expect(coursePermissions.checks()).toContainEqual(expect.objectContaining({ courseId: 'my-course' }));
     expect(ragService.addDocumentToRAG).toHaveBeenCalled();
   });
 
@@ -125,6 +122,7 @@ describe('POST /api/rag-llm/add-document', () => {
 describe('POST /api/rag-llm/search', () => {
   it('refuses a course the caller has no staff access in', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await searchRagHandler({ body: { query: 'midterm answers', courseId: 'victim-course' }, user }, res);
@@ -156,6 +154,7 @@ describe('POST /api/rag-llm/generate-questions-with-rag', () => {
 
   it('refuses a course the caller has no staff access in', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await generateQuestionsWithRagHandler({ body, user }, res);
@@ -168,8 +167,7 @@ describe('POST /api/rag-llm/generate-questions-with-rag', () => {
   // non-member straight through, which is why membership is checked first.
   it('checks membership even though the capability guards would pass', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
-    const { assertCoInstructorPermission } = require('../../src/utils/co-instructor-permissions');
-    assertCoInstructorPermission.mockResolvedValue(true);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await generateQuestionsWithRagHandler({ body, user }, res);
@@ -188,7 +186,6 @@ describe('POST /api/rag-llm/review-questions', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    assertTaPermission.mockResolvedValue(true);
   });
 
   it('400s when the questions name no course', async () => {
@@ -203,11 +200,12 @@ describe('POST /api/rag-llm/review-questions', () => {
 
   it('refuses a course the caller has no staff access in', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await reviewQuestionsHandler({ body: { questions: [question({ courseId: 'victim-course' })] }, user }, res);
 
-    expect(hasStaffAccessInCourse).toHaveBeenCalledWith(user, 'victim-course');
+    expect(coursePermissions.checks()).toContainEqual(expect.objectContaining({ courseId: 'victim-course' }));
     expect(res.status).toHaveBeenCalledWith(403);
     expect(generateStructured).not.toHaveBeenCalled();
   });
@@ -227,15 +225,12 @@ describe('POST /api/rag-llm/review-questions', () => {
 
   it('applies the TA question-generation permission', async () => {
     hasStaffAccessInCourse.mockResolvedValue(true);
-    assertTaPermission.mockImplementation(async (req, res) => {
-      res.status(403).json({ success: false });
-      return false;
-    });
+    coursePermissions.setRole('ta', { questionGeneration: false });
     const res = makeRes();
 
     await reviewQuestionsHandler({ body: { questions: [question()] }, user }, res);
 
-    expect(assertTaPermission).toHaveBeenCalledWith(expect.anything(), res, 'my-course', 'questionGeneration');
+    expect(coursePermissions.checks()).toContainEqual({ courseId: 'my-course', key: 'questionGeneration' });
     expect(generateStructured).not.toHaveBeenCalled();
   });
 });
@@ -252,35 +247,26 @@ describe('DELETE /api/rag-llm/delete-document/:sourceId', () => {
   });
 
   it('applies the TA course-materials permission', async () => {
-    assertTaPermission.mockImplementation(async (req, res) => {
-      res.status(403).json({ success: false });
-      return false;
-    });
+    coursePermissions.setRole('ta', { courseMaterials: false });
     const res = makeRes();
 
     await deleteDocumentHandler({ params: { sourceId: 'src-1' }, user }, res);
 
-    expect(assertTaPermission).toHaveBeenCalledWith(expect.anything(), res, 'my-course', 'courseMaterials');
+    expect(coursePermissions.checks()).toContainEqual({ courseId: 'my-course', key: 'courseMaterials' });
     expect(ragService.deleteDocumentFromRAG).not.toHaveBeenCalled();
   });
 
   it('applies the co-instructor course-materials permission', async () => {
-    const { assertCoInstructorPermission } = require('../../src/utils/co-instructor-permissions');
-    assertCoInstructorPermission.mockImplementationOnce(async (req, res) => {
-      res.status(403).json({ success: false });
-      return false;
-    });
-    assertTaPermission.mockResolvedValue(true);
+    coursePermissions.setRole('instructor', { courseMaterials: false });
     const res = makeRes();
 
     await deleteDocumentHandler({ params: { sourceId: 'src-1' }, user }, res);
 
-    expect(assertCoInstructorPermission).toHaveBeenCalledWith(expect.anything(), res, 'my-course', 'courseMaterials');
+    expect(coursePermissions.checks()).toContainEqual({ courseId: 'my-course', key: 'courseMaterials' });
     expect(ragService.deleteDocumentFromRAG).not.toHaveBeenCalled();
   });
 
   it('deletes when every check passes', async () => {
-    assertTaPermission.mockResolvedValue(true);
     const res = makeRes();
 
     await deleteDocumentHandler({ params: { sourceId: 'src-1' }, user }, res);

@@ -48,10 +48,6 @@ jest.mock("../../src/services/quiz", () => ({}));
 jest.mock("../../src/utils/auth", () => ({
   isFaculty: jest.fn(),
 }));
-jest.mock("../../src/utils/co-instructor-permissions", () => ({
-  assertCoInstructorPermission: jest.fn(),
-  PERMISSION_KEYS: { QUESTION_BANK: "questionBank" },
-}));
 jest.mock("../../src/services/image", () => ({
   downloadImageBuffer: jest.fn(),
 }));

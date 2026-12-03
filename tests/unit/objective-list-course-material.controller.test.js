@@ -16,13 +16,7 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  PERMISSION_KEYS: {},
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn(),
-  TA_PERMISSION_KEYS: {},
 }));
 jest.mock('../../src/utils/auth', () => ({ isFaculty: jest.fn() }));
 

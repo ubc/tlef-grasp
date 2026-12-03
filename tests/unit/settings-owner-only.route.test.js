@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // The generation controls (per-stage reasoning effort, automatic-fix toggle)
 // are course-owner-only: they change what every co-instructor's generation
 // costs and whether flagged questions are repaired. A co-instructor who holds
@@ -16,24 +19,12 @@ jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: { SETTINGS: 'settings' },
-}));
 
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn(),
-  TA_SETTINGS_KEY: 'settings',
 }));
 
 const settingsService = require('../../src/services/settings');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
-const {
-  assertCoInstructorPermission,
-  isCourseManager,
-} = require('../../src/utils/co-instructor-permissions');
-const { assertTaPermission } = require('../../src/utils/ta-permissions');
 const settingsController = require('../../src/controllers/settings');
 
 function buildApp(user = { _id: 'user-1' }) {
@@ -56,8 +47,6 @@ const GENERATION_UPDATE = {
 describe('PUT /courses/:courseId/settings generation controls', () => {
   beforeEach(() => {
     hasStaffAccessInCourse.mockResolvedValue(true);
-    assertCoInstructorPermission.mockResolvedValue(true);
-    assertTaPermission.mockResolvedValue(true);
     settingsService.updateSettings.mockResolvedValue({ success: true });
   });
 
@@ -66,7 +55,7 @@ describe('PUT /courses/:courseId/settings generation controls', () => {
   });
 
   it('lets the course owner set effort and turn auto-fix off', async () => {
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
 
     await request(buildApp())
       .put('/courses/course-1/settings')
@@ -77,7 +66,7 @@ describe('PUT /courses/:courseId/settings generation controls', () => {
   });
 
   it('strips both from a non-owner while still saving what they may edit', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     await request(buildApp())
       .put('/courses/course-1/settings')
@@ -92,7 +81,7 @@ describe('PUT /courses/:courseId/settings generation controls', () => {
   });
 
   it('still strips co-instructor permissions from a non-owner', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     await request(buildApp())
       .put('/courses/course-1/settings')
@@ -103,14 +92,16 @@ describe('PUT /courses/:courseId/settings generation controls', () => {
   });
 
   it('does not consult ownership when no owner-only key is present', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     await request(buildApp())
       .put('/courses/course-1/settings')
       .send({ prompts: { questionGeneration: 'Only a prompt' } })
       .expect(200);
 
-    expect(isCourseManager).not.toHaveBeenCalled();
+    // Only the settings key itself was checked, none of the owner-only ones.
+    expect(coursePermissions.checks().map((c) => c.key)).toEqual(['settings']);
+
     expect(settingsService.updateSettings).toHaveBeenCalledWith('course-1', {
       prompts: { questionGeneration: 'Only a prompt' },
     });

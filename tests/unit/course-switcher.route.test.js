@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Two writes back the reorderable course switcher, and each has one rule that
 // is easy to lose in a refactor:
 //   - the nickname is course-wide (students see it), so only the owner may set
@@ -31,15 +34,9 @@ jest.mock('../../src/services/user-course', () => ({
   getCourseUsers: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: {},
-}));
 
 const courseService = require('../../src/services/course');
 const userCourseService = require('../../src/services/user-course');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const coursesController = require('../../src/controllers/courses');
 
 const OWNER = { _id: 'owner-1' };
@@ -62,7 +59,7 @@ beforeEach(() => {
   courseService.getCourseById.mockResolvedValue(COURSE);
   courseService.updateCourseNickname.mockResolvedValue('Tuesday cohort');
   userCourseService.setUserCourseOrder.mockResolvedValue(2);
-  isCourseManager.mockResolvedValue(true);
+  coursePermissions.setRole('owner');
 });
 
 describe('PATCH /courses/:courseId/nickname', () => {
@@ -82,7 +79,7 @@ describe('PATCH /courses/:courseId/nickname', () => {
   it('refuses a non-owner even though they may write in the course', async () => {
     // A co-instructor or TA can edit questions here; renaming the course for
     // every student is a different thing, and belongs to the owner.
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp({ _id: 'co-instructor-9' }))
       .patch('/courses/course-1/nickname')

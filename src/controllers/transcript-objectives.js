@@ -13,9 +13,6 @@ const { getMaterialBySourceId } = require('../services/material');
 const { panoptoObjectivesEnabled } = require('../services/panopto');
 const outlineService = require('../services/material-outline');
 const settingsService = require('../services/settings');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
 const { generateStructured } = require('../utils/structured-llm');
 const { effortForStage } = require('../utils/llm-effort');
 const { isRetryableLLMError } = require('../utils/llm-limiter');
@@ -23,6 +20,7 @@ const { renderOutlineBlock } = require('../utils/outline-text');
 const { cleanGeneratedObjectives } = require('../utils/generated-objectives');
 const { OBJECTIVES_SCHEMA } = require('../constants/llm-schemas');
 const { DEFAULT_PROMPTS, TRANSCRIPT_OBJECTIVES_MAX_CHARS } = require('../constants/app-constants');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 const DEFAULT_RETRY_AFTER_SECONDS = 30;
 
@@ -75,11 +73,7 @@ async function generateTranscriptObjectivesHandler(req, res) {
   }
 
   try {
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: 'User is not in course' });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     const material = await getMaterialBySourceId(materialId);
     if (!material || String(material.courseId) !== String(courseId)) {

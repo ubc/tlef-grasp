@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // createObjective and Canvas import provenance (#140). A Canvas group becomes
 // one parent objective carrying `source` ({ kind, quizIdent, slotIdent }) so
 // re-import finds it; its granular children carry none. Objectives created any
@@ -15,13 +17,8 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
   ...jest.requireActual('../../src/utils/ta-permissions'),
-  assertTaPermission: jest.fn().mockResolvedValue(true),
 }));
 
 const { ObjectId } = require('mongodb');

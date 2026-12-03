@@ -17,10 +17,6 @@ jest.mock('../../src/services/canvas-quiz-import', () => {
   const actual = jest.requireActual('../../src/services/canvas-quiz-import');
   return { ...actual, previewCanvasImport: jest.fn(), commitCanvasQuiz: jest.fn() };
 });
-jest.mock('../../src/utils/course-access', () => ({
-  TA_COURSE_ROLE: 'ta',
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn(),
   isAppAdministrator: jest.fn(),
@@ -34,7 +30,6 @@ jest.mock('../../src/services/user-course', () => ({ getUserCourseMembership: je
 
 const databaseService = require('../../src/services/database');
 const importService = require('../../src/services/canvas-quiz-import');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isFaculty, isAppAdministrator } = require('../../src/utils/auth');
 const { getCourseById } = require('../../src/services/course');
 const { getSettings } = require('../../src/services/settings');
@@ -102,7 +97,6 @@ beforeEach(() => {
   consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   importService.previewCanvasImport.mockImplementation(actualService.previewCanvasImport);
   importService.commitCanvasQuiz.mockImplementation(actualService.commitCanvasQuiz);
-  hasStaffAccessInCourse.mockResolvedValue(true);
   isFaculty.mockImplementation(async (user) => user.role === 'faculty');
   isAppAdministrator.mockResolvedValue(false);
   getCourseById.mockResolvedValue({ _id: COURSE_ID, owner: OWNER._id });
@@ -130,7 +124,7 @@ describe('upload problems', () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'Course ID is required' });
-    expect(hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(getUserCourseMembership).not.toHaveBeenCalled();
   });
 
   it('refuses a course id sent twice instead of checking only one of them', async () => {
@@ -141,7 +135,7 @@ describe('upload problems', () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'Course ID is required' });
-    expect(hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(getUserCourseMembership).not.toHaveBeenCalled();
   });
 
   it('answers a file that is not a zip with the reader\'s message', async () => {
@@ -197,13 +191,12 @@ describe('upload problems', () => {
 
 describe('who may import', () => {
   it('refuses a user without staff access to the course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    getUserCourseMembership.mockResolvedValue(null);
 
     const response = await post('/preview', STAFF).field('courseId', COURSE_ID).attach('file', ZIP_BYTES, 'export.zip');
 
     expect(response.status).toBe(403);
-    expect(response.body).toEqual({ error: 'User is not in course' });
-    expect(hasStaffAccessInCourse).toHaveBeenCalledWith(STAFF, COURSE_ID);
+    expect(response.body).toEqual({ success: false, error: "You don't have permission to do this in this course." });
     expect(importService.previewCanvasImport).not.toHaveBeenCalled();
   });
 
@@ -220,7 +213,7 @@ describe('who may import', () => {
       .attach('file', ZIP_BYTES, 'export.zip');
 
     expect(response.status).toBe(403);
-    expect(response.body).toEqual({ error: "You don't have permission to perform this action in this course." });
+    expect(response.body).toEqual({ success: false, error: "You don't have permission to do this in this course." });
     expect(importService.commitCanvasQuiz).not.toHaveBeenCalled();
   });
 
@@ -233,11 +226,7 @@ describe('who may import', () => {
     const response = await post('/preview', TA).field('courseId', COURSE_ID).attach('file', ZIP_BYTES, 'export.zip');
 
     expect(response.status).toBe(403);
-    // The first permission check (the co-instructor wrapper) now judges TAs
-    // by their own map too, so it is the one that refuses.
-    expect(response.body).toEqual({
-      error: "You don't have permission to perform this action in this course.",
-    });
+    expect(response.body).toEqual({ success: false, error: "You don't have permission to do this in this course." });
     expect(importService.previewCanvasImport).not.toHaveBeenCalled();
   });
 
@@ -248,7 +237,7 @@ describe('who may import', () => {
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: 'course_archived', message: 'This course has been archived by its instructor.' });
-    expect(hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(importService.previewCanvasImport).not.toHaveBeenCalled();
   });
 
   it('keeps an archived course read-only for its owner too', async () => {

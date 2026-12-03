@@ -25,8 +25,10 @@
  *   - TA per-person overrides: the membership's `taPermissions`.
  * In both, only an explicit `false` turns a key off.
  *
- * The older helpers (hasStaffAccessInCourse, hasCoInstructorPermission,
- * hasTaPermission, isCourseManager) are thin wrappers over this module.
+ * Handlers call assertCoursePermission (or canInCourse, or the
+ * requireCoursePermission middleware), which cache the lookup on the request.
+ * hasStaffAccessInCourse (utils/course-access.js) is "holds any staff role
+ * here" and is built on getCourseStaffRole.
  */
 
 const catalog = require('../../shared/permission-catalog.json');
@@ -194,21 +196,90 @@ async function getCoursePermissions(user, courseId) {
   return { role, permissions };
 }
 
+// Resolved role and stored maps, cached on the request per course so a
+// handler that checks several keys reads the database once. Kept on req, not
+// on the user object, so nothing outlives the request.
+const REQUEST_CACHE = Symbol('coursePermissions');
+
+function contextFor(req, courseId) {
+  const cache = req[REQUEST_CACHE] || (req[REQUEST_CACHE] = new Map());
+  const id = String(courseId);
+  if (!cache.has(id)) {
+    const pending = (async () => {
+      const { role, membership } = await getCoursePermissionRole(req.user, courseId);
+      const layers = role ? await storedLayers(role, membership, courseId) : [];
+      return { role, membership, layers };
+    })();
+    // A failed lookup is not remembered: the next check tries again.
+    pending.catch(() => cache.delete(id));
+    cache.set(id, pending);
+  }
+  return cache.get(id);
+}
+
+/**
+ * Like hasCoursePermission, for the signed-in user of a request, with the
+ * lookups cached on that request.
+ * @param {Object} req - Express request (req.user is the user)
+ * @param {string|ObjectId} courseId
+ * @param {string} key - One of PERMISSION_KEYS
+ * @returns {Promise<boolean>}
+ */
+async function canInCourse(req, courseId, key) {
+  if (!PERMISSIONS.has(key) || !req?.user || !courseId) return false;
+  const { role, layers } = await contextFor(req, courseId);
+  return resolvePermission(role, key, layers);
+}
+
+/**
+ * The request user's role in a course, cached like canInCourse. Null when they
+ * hold no staff role there.
+ * @returns {Promise<string|null>}
+ */
+async function courseRoleFor(req, courseId) {
+  if (!req?.user || !courseId) return null;
+  return (await contextFor(req, courseId)).role;
+}
+
+const REFUSED = "You don't have permission to do this in this course.";
+
 /**
  * Express guard: checks the key and, when refused, sends a 403 and returns
  * false so the caller can bail out:
  *   if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
+ * Covers course membership too: someone with no staff role in the course
+ * holds no key, so no separate hasStaffAccessInCourse check is needed.
  */
 async function assertCoursePermission(req, res, courseId, key, message) {
-  const allowed = await hasCoursePermission(req.user, courseId, key);
-  if (!allowed) {
-    res.status(403).json({
-      success: false,
-      error: message || "You don't have permission to do this in this course.",
-    });
+  if (!(await canInCourse(req, courseId, key))) {
+    res.status(403).json({ success: false, error: message || REFUSED });
     return false;
   }
   return true;
+}
+
+/**
+ * Express middleware form of assertCoursePermission. The course comes from
+ * req.params.courseId unless `resolve(req)` returns it (e.g. from a quiz id).
+ * A resolver that returns nothing gets a 404.
+ */
+function requireCoursePermission(key, { resolve } = {}) {
+  if (!PERMISSIONS.has(key)) throw new Error(`Unknown course permission: ${key}`);
+  return async (req, res, next) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ success: false, error: 'Authentication required', authenticated: false });
+      }
+      const courseId = resolve ? await resolve(req) : req.params.courseId;
+      if (!courseId) {
+        return res.status(404).json({ success: false, error: 'Not found' });
+      }
+      if (!(await assertCoursePermission(req, res, courseId, key))) return;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 module.exports = {
@@ -222,5 +293,8 @@ module.exports = {
   resolvePermission,
   hasCoursePermission,
   getCoursePermissions,
+  canInCourse,
+  courseRoleFor,
   assertCoursePermission,
+  requireCoursePermission,
 };

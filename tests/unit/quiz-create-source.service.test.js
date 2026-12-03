@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // createQuiz and Canvas import provenance (#140). The importer passes the
 // Canvas quiz it came from (`source`) and a creation time, so re-import finds
 // the quiz and imported quizzes sort in Canvas due order. Anything else gets
@@ -16,10 +18,6 @@ jest.mock('../../src/utils/auth', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
 }));
 
 const { ObjectId } = require('mongodb');

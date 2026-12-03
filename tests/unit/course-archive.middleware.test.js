@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 
@@ -5,12 +8,8 @@ jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  isCourseManager: jest.fn(),
-}));
 
 const { getCourseById } = require('../../src/services/course');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const {
   requireActiveCourse,
   ARCHIVED_ERROR,
@@ -62,7 +61,6 @@ function buildApp(user = OWNER, { resolve } = {}) {
 describe('requireActiveCourse', () => {
   beforeEach(() => {
     getCourseById.mockReset();
-    isCourseManager.mockReset().mockResolvedValue(false);
   });
 
   describe('a live course', () => {
@@ -91,7 +89,7 @@ describe('requireActiveCourse', () => {
   describe('an archived course, viewed by its owner', () => {
     beforeEach(() => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
     });
 
     it('allows reads', async () => {
@@ -111,7 +109,7 @@ describe('requireActiveCourse', () => {
   describe('an archived course, viewed by anyone else', () => {
     beforeEach(() => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(false);
+      coursePermissions.setRole('instructor');
     });
 
     it('refuses reads', async () => {
@@ -131,7 +129,7 @@ describe('requireActiveCourse', () => {
   describe('resolving the course id', () => {
     it('reads it from the request body', async () => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
       const res = await request(buildApp())
         .post('/api/courses/create')
         .send({ courseId: 'course-1', name: 'x' });
@@ -141,7 +139,7 @@ describe('requireActiveCourse', () => {
 
     it('uses the supplied resolver when no id is in the request', async () => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
       const resolve = jest.fn().mockResolvedValue('course-1');
 
       const res = await request(buildApp(OWNER, { resolve })).delete(
@@ -158,7 +156,7 @@ describe('requireActiveCourse', () => {
     // drive against an archived course.
     it('reads metadata.courseId (RAG add-document)', async () => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
 
       const res = await request(buildApp())
         .post('/api/courses/create')
@@ -170,7 +168,7 @@ describe('requireActiveCourse', () => {
 
     it('reads `course` (question export names it that)', async () => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
 
       const res = await request(buildApp())
         .post('/api/courses/create')
@@ -181,7 +179,7 @@ describe('requireActiveCourse', () => {
 
     it('reads questions[0].courseId (question review)', async () => {
       mockCourse(ARCHIVED_COURSE);
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
 
       const res = await request(buildApp())
         .post('/api/courses/create')
@@ -241,7 +239,7 @@ describe('requireActiveCourse', () => {
           ? ARCHIVED_COURSE
           : { _id: String(id), courseName: 'Decoy' }
       );
-      isCourseManager.mockResolvedValue(true);
+      coursePermissions.setRole('owner');
       const resolve = jest.fn().mockResolvedValue('course-1');
 
       const res = await request(buildApp(OWNER, { resolve }))
@@ -268,7 +266,7 @@ describe('requireActiveCourse', () => {
       mockCourse(ARCHIVED_COURSE);
       const res = await request(buildApp()).post('/api/courses/create').send({});
       expect(res.status).toBe(200);
-      expect(isCourseManager).not.toHaveBeenCalled();
+      expect(coursePermissions.checks()).toEqual([]);
     });
 
     it('refuses the request when the resolver throws', async () => {

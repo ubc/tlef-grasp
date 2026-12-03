@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const { ObjectId } = require('mongodb');
 
 jest.mock('../../src/services/objective', () => ({
@@ -17,13 +20,7 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn(),
@@ -63,6 +60,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
   describe('DELETE /api/objective/:id', () => {
     it('refuses a non-faculty request to delete the linked questions', async () => {
       isFaculty.mockResolvedValue(false);
+      coursePermissions.setRole('staff');
       const res = makeRes();
 
       await deleteObjectiveHandler(
@@ -76,6 +74,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
 
     it('still lets a non-faculty user delete the objective and keep its questions', async () => {
       isFaculty.mockResolvedValue(false);
+      coursePermissions.setRole('staff');
       const res = makeRes();
 
       await deleteObjectiveHandler(
@@ -89,6 +88,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
 
     it('lets faculty delete the linked questions', async () => {
       isFaculty.mockResolvedValue(true);
+      coursePermissions.setRole('instructor');
       const res = makeRes();
 
       await deleteObjectiveHandler(
@@ -103,6 +103,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
   describe('PUT /api/objective/:id', () => {
     it('refuses a non-faculty request to delete questions of removed granulars', async () => {
       isFaculty.mockResolvedValue(false);
+      coursePermissions.setRole('staff');
       const res = makeRes();
 
       await updateObjectiveHandler(
@@ -120,6 +121,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
 
     it('still lets a non-faculty user edit granulars and keep their questions', async () => {
       isFaculty.mockResolvedValue(false);
+      coursePermissions.setRole('staff');
       const res = makeRes();
 
       await updateObjectiveHandler(
@@ -139,6 +141,7 @@ describe('questionAction=delete on objective endpoints is faculty-only', () => {
 
     it('lets faculty delete questions of removed granulars', async () => {
       isFaculty.mockResolvedValue(true);
+      coursePermissions.setRole('instructor');
       const res = makeRes();
 
       await updateObjectiveHandler(

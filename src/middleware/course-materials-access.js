@@ -1,9 +1,5 @@
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const {
-  assertCoInstructorPermission,
-  PERMISSION_KEYS,
-} = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 /**
  * Gate a `/courses/:courseId/...` route to the people who may add materials to
@@ -20,8 +16,7 @@ async function requireCourseMaterialsAccess(req, res, next) {
         error: 'Staff access is not granted in this course',
       });
     }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
     next();
   } catch (error) {
     next(error);

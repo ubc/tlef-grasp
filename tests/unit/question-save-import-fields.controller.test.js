@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // POST /api/question/save takes no Canvas import provenance from a client
 // (#140). saveQuestion keeps a question's `source` and `importWarnings` when it
 // is given them, and re-import counts a question whose source matches a Canvas
@@ -11,13 +14,8 @@ jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn(),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
   ...jest.requireActual('../../src/utils/ta-permissions'),
-  assertTaPermission: jest.fn().mockResolvedValue(true),
 }));
 
 const { ObjectId } = require('mongodb');
@@ -123,13 +121,14 @@ describe('POST /api/question/save ignores client-sent provenance', () => {
 
   it('refuses a user without staff access in the course and saves nothing', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const { questions } = mockDb();
     const res = makeRes();
 
     await saveQuestionHandler({ user: USER, body: { courseId: COURSE_ID, questions: [forgedQuestion()] } }, res);
 
     expect(res.status).toHaveBeenCalledWith(403);
-    expect(res.json).toHaveBeenCalledWith({ error: 'User is not in course' });
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
     expect(questions.insertOne).not.toHaveBeenCalled();
   });
 });
