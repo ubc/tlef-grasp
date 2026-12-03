@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Importing Canvas course files into Course Materials (issue #141):
 //   GET  /courses/:courseId/materials/canvas-courses
 //   GET  /courses/:courseId/materials/canvas-courses/:canvasCourseId/files
@@ -15,15 +18,8 @@ jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
-}));
 
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn(),
-  TA_PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
 }));
 
 jest.mock('../../src/services/course', () => ({
@@ -50,12 +46,7 @@ jest.mock('../../src/services/material-ingest', () => ({
 
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
-const {
-  assertCoInstructorPermission,
-  isCourseManager,
-  PERMISSION_KEYS,
-} = require('../../src/utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../../src/utils/ta-permissions');
+const { TA_PERMISSION_KEYS } = require('../../src/utils/ta-permissions');
 const { getCourseById } = require('../../src/services/course');
 const {
   getCourseSections,
@@ -169,9 +160,7 @@ describe('Canvas course material import routes', () => {
     jest.clearAllMocks();
     hasStaffAccessInCourse.mockResolvedValue(true);
     isAppAdministrator.mockResolvedValue(false);
-    assertCoInstructorPermission.mockResolvedValue(true);
-    assertTaPermission.mockResolvedValue(true);
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
     getCourseById.mockResolvedValue({ _id: COURSE_ID, archived: false });
     getSectionsOwnedByUser.mockResolvedValue([{ sectionId: '101', lmsLink: canvasLink() }]);
     getCourseSections.mockResolvedValue([]);
@@ -200,6 +189,7 @@ describe('Canvas course material import routes', () => {
 
     it.each(routes)('%s %s needs staff access in the course', async (method, path) => {
       hasStaffAccessInCourse.mockResolvedValue(false);
+      coursePermissions.setRole(null);
 
       const response = await send(app, method, path);
 
@@ -209,21 +199,12 @@ describe('Canvas course material import routes', () => {
     });
 
     it.each(routes)('%s %s needs the course-materials permission, as upload does', async (method, path) => {
-      // The real helpers answer 403 themselves and report "not allowed".
-      assertTaPermission.mockImplementation(async (_req, res) => {
-        res.status(403).json({ error: 'No permission' });
-        return false;
-      });
+      coursePermissions.setRole('ta', { courseMaterials: false });
 
       const response = await send(app, method, path);
 
       expect(response.status).toBe(403);
-      expect(assertCoInstructorPermission).toHaveBeenCalledWith(
-        expect.anything(), expect.anything(), COURSE_ID, PERMISSION_KEYS.COURSE_MATERIALS
-      );
-      expect(assertTaPermission).toHaveBeenCalledWith(
-        expect.anything(), expect.anything(), COURSE_ID, TA_PERMISSION_KEYS.COURSE_MATERIALS
-      );
+      expect(coursePermissions.checks()).toContainEqual({ courseId: String(COURSE_ID), key: 'courseMaterials' });
       expect(integration.canvas.getCourses).not.toHaveBeenCalled();
       expect(ingestMaterialFile).not.toHaveBeenCalled();
     });

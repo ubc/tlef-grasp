@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Re-adding a section that already has an owner (issue #187).
 //
 // POST /api/courses/:courseId/sections must not hand another instructor's

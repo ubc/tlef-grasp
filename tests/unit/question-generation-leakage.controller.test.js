@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Issue #202: the generation pipeline keeps its own scaffolding out of what
 // students see — in the prompt, in a code check that retries, and in review.
 const mockGenerateStructured = jest.fn();
@@ -18,13 +20,7 @@ jest.mock('../../src/services/settings', () => ({ getSettings: mockGetSettings }
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/utils/llm-provider', () => ({
   getLLMModel: jest.fn(() => 'test-model'),

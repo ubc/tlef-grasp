@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 jest.mock('../../src/services/question', () => ({
   saveQuestion: jest.fn(),
   updateQuestion: jest.fn(),
@@ -9,13 +11,7 @@ jest.mock('../../src/services/question', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 
 const questionService = require('../../src/services/question');

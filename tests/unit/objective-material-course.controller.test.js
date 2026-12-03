@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Materials are looked up by sourceId alone, across every course, so a
 // staff member of one course could link an objective to another course's
 // material, or generate objectives from its content. Each material must now
@@ -20,13 +22,7 @@ jest.mock('../../src/services/material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 
 const objectiveService = require('../../src/services/objective');

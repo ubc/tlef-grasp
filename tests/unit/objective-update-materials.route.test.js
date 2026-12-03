@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const { ObjectId } = require('mongodb');
 
 jest.mock('../../src/services/objective', () => ({
@@ -17,13 +20,7 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 
 const objectiveService = require('../../src/services/objective');
@@ -88,6 +85,7 @@ describe('PUT /api/objective/:id and material relations', () => {
     const attackerCourseId = new ObjectId().toString();
     objectiveService.getObjectiveCourseId.mockResolvedValue(realCourseId);
     courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
 
     const res = makeRes();
     await updateObjectiveHandler(
@@ -99,10 +97,7 @@ describe('PUT /api/objective/:id and material relations', () => {
       res
     );
 
-    expect(courseAccess.hasStaffAccessInCourse).toHaveBeenCalledWith(
-      { id: 'u1' },
-      realCourseId
-    );
+    expect(coursePermissions.checks()).toContainEqual(expect.objectContaining({ courseId: String(realCourseId) }));
     expect(res.status).toHaveBeenCalledWith(403);
     expect(objectiveService.updateObjective).not.toHaveBeenCalled();
   });
@@ -140,7 +135,7 @@ describe('PUT /api/objective/:id and material relations', () => {
     );
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(courseAccess.hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(coursePermissions.checks()).toEqual([]);
     expect(objectiveService.updateObjective).not.toHaveBeenCalled();
   });
 });

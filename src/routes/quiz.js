@@ -2,8 +2,7 @@ const express = require("express");
 const router = express.Router();
 const quizController = require("../controllers/quiz");
 const gradeExportController = require("../controllers/grade-export");
-const { requireRole } = require("../middleware/auth");
-const { ROLES } = require("../utils/auth");
+const { requireCoursePermission } = require("../utils/course-permissions");
 const { checkLimiter } = require("../middleware/rate-limit");
 const {
   requireActiveCourse,
@@ -37,7 +36,6 @@ router.get("/course/:courseId", quizController.getQuizzesByCourseHandler);
  */
 router.get(
   "/course/:courseId/with-questions",
-  requireRole(ROLES.STAFF),
   quizController.getQuizzesByCourseWithQuestionsHandler
 );
 
@@ -62,12 +60,12 @@ router.get("/course/:courseId/calendar", quizController.getQuizCalendarHandler);
  */
 router.get(
   "/course/:courseId/grade-export",
-  requireRole(ROLES.FACULTY),
+  requireCoursePermission("gradeExport"),
   gradeExportController.getGradeExportOverviewHandler
 );
 router.get(
   "/course/:courseId/grade-export/csv",
-  requireRole(ROLES.FACULTY),
+  requireCoursePermission("gradeExport"),
   gradeExportController.downloadGradeCsvHandler
 );
 
@@ -77,7 +75,6 @@ router.get(
  */
 router.post(
   "/course/:courseId/schedules/shift",
-  requireRole(ROLES.FACULTY),
   express.json(),
   quizController.shiftQuizSchedulesHandler
 );
@@ -88,12 +85,10 @@ router.get("/my-scores", quizController.getMyScoresHandler);
 router.get("/flags/mine", quizController.getMyQuestionFlagsHandler);
 router.get(
   "/flags/course/:courseId",
-  requireRole(ROLES.STAFF),
   quizController.getCourseQuestionFlagsHandler
 );
 router.put(
   "/flags/:flagId/status",
-  requireRole(ROLES.STAFF),
   express.json(),
   quizController.updateQuestionFlagStatusHandler
 );
@@ -103,13 +98,13 @@ router.post("/:quizId/flags", express.json(), quizController.saveStudentQuestion
  * GET /api/quiz/:quizId/schedules
  * Per-section release/expire schedule for a quiz (instructors).
  */
-router.get("/:quizId/schedules", requireRole(ROLES.FACULTY), quizController.getQuizSchedulesHandler);
+router.get("/:quizId/schedules", quizController.getQuizSchedulesHandler);
 
 /**
  * PUT /api/quiz/:quizId/schedules
  * Replace a quiz's per-section release/expire schedule (instructors).
  */
-router.put("/:quizId/schedules", requireRole(ROLES.FACULTY), express.json(), quizController.updateQuizSchedulesHandler);
+router.put("/:quizId/schedules", express.json(), quizController.updateQuizSchedulesHandler);
 
 /**
  * GET /api/quiz/:quizId
@@ -121,25 +116,25 @@ router.get("/:quizId", quizController.getQuizByIdHandler);
  * POST /api/quiz
  * Create a new quiz
  */
-router.post("/", requireRole(ROLES.FACULTY), quizController.createQuizHandler);
+router.post("/", quizController.createQuizHandler);
 
 /**
  * PUT /api/quiz/:quizId
  * Update a quiz
  */
-router.put("/:quizId", requireRole(ROLES.FACULTY), quizController.updateQuizHandler);
+router.put("/:quizId", quizController.updateQuizHandler);
 
 /**
  * DELETE /api/quiz/:quizId
  * Delete a quiz
  */
-router.delete("/:quizId", requireRole(ROLES.FACULTY), quizController.deleteQuizHandler);
+router.delete("/:quizId", quizController.deleteQuizHandler);
 
 /**
  * POST /api/quiz/:quizId/questions
  * Add questions to a quiz
  */
-router.post("/:quizId/questions", requireRole(ROLES.FACULTY), quizController.addQuizQuestionsHandler);
+router.post("/:quizId/questions", quizController.addQuizQuestionsHandler);
 
 /**
  * POST /api/quiz/:quizId/existing-questions
@@ -147,7 +142,6 @@ router.post("/:quizId/questions", requireRole(ROLES.FACULTY), quizController.add
  */
 router.post(
   "/:quizId/existing-questions",
-  requireRole(ROLES.FACULTY),
   quizController.addExistingQuizQuestionsHandler
 );
 
@@ -182,19 +176,19 @@ router.put(
  * GET /api/quiz/:quizId/scores
  * Get scores for a quiz with student data (Instructors only)
  */
-router.get("/:quizId/scores", requireRole(ROLES.STAFF), quizController.getQuizScoresHandler);
+router.get("/:quizId/scores", quizController.getQuizScoresHandler);
 
 /**
  * GET /api/quiz/:quizId/student/:userId/attempts
  * Get detailed student attempt answers for a specific quiz (Instructors only)
  */
-router.get("/:quizId/student/:userId/attempts", requireRole(ROLES.STAFF), quizController.getStudentQuizAttemptHandler);
+router.get("/:quizId/student/:userId/attempts", quizController.getStudentQuizAttemptHandler);
 
 /**
  * PUT /api/quiz/:quizId/student/:userId/grade
  * Grade/override an open-ended or AI-graded fill-in-the-blank attempt for a
  * student (Faculty only).
  */
-router.put("/:quizId/student/:userId/grade", requireRole(ROLES.FACULTY), express.json(), quizController.gradeAttemptHandler);
+router.put("/:quizId/student/:userId/grade", express.json(), quizController.gradeAttemptHandler);
 
 module.exports = router;

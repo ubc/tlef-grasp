@@ -25,14 +25,17 @@ const { isAppAdministrator, isFaculty, isStaff } = require('../../src/utils/auth
 const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
 const { getUserCourseMembership } = require('../../src/services/user-course');
-const {
-  PERMISSION_KEYS,
-  assertCoInstructorPermission,
-  hasCoInstructorPermission,
-  isCourseManager,
-} = require('../../src/utils/co-instructor-permissions');
+const { hasCoursePermission } = require('../../src/utils/course-permissions');
 
-describe('co-instructor permission utilities', () => {
+const PERMISSION_KEYS = {
+  COURSE_MATERIALS: 'courseMaterials',
+  QUESTION_GENERATION: 'questionGeneration',
+  QUESTION_BANK: 'questionBank',
+  CREATE_QUIZ: 'createQuiz',
+  SETTINGS: 'settings',
+};
+
+describe('hasCoursePermission for instructors, owners and admins', () => {
   beforeEach(() => {
     isAppAdministrator.mockResolvedValue(false);
     getCourseById.mockResolvedValue({ _id: 'course-1', owner: 'owner-1' });
@@ -44,10 +47,10 @@ describe('co-instructor permission utilities', () => {
 
   it('denies missing users or missing course IDs before loading course settings', async () => {
     await expect(
-      hasCoInstructorPermission(null, 'course-1', PERMISSION_KEYS.CREATE_QUIZ)
+      hasCoursePermission(null, 'course-1', PERMISSION_KEYS.CREATE_QUIZ)
     ).resolves.toBe(false);
     await expect(
-      hasCoInstructorPermission({ _id: 'user-1' }, '', PERMISSION_KEYS.CREATE_QUIZ)
+      hasCoursePermission({ _id: 'user-1' }, '', PERMISSION_KEYS.CREATE_QUIZ)
     ).resolves.toBe(false);
 
     expect(getCourseById).not.toHaveBeenCalled();
@@ -58,7 +61,7 @@ describe('co-instructor permission utilities', () => {
     isAppAdministrator.mockResolvedValueOnce(true);
 
     await expect(
-      hasCoInstructorPermission(
+      hasCoursePermission(
         { _id: 'admin-1' },
         'course-1',
         PERMISSION_KEYS.COURSE_MATERIALS
@@ -71,7 +74,7 @@ describe('co-instructor permission utilities', () => {
     });
 
     await expect(
-      hasCoInstructorPermission(
+      hasCoursePermission(
         { _id: 'owner-1' },
         'course-1',
         PERMISSION_KEYS.COURSE_MATERIALS
@@ -81,7 +84,7 @@ describe('co-instructor permission utilities', () => {
 
   it('allows co-instructors by default and denies only explicitly disabled permissions', async () => {
     await expect(
-      hasCoInstructorPermission(
+      hasCoursePermission(
         { _id: 'co-instructor-1' },
         'course-1',
         PERMISSION_KEYS.QUESTION_BANK
@@ -93,7 +96,7 @@ describe('co-instructor permission utilities', () => {
     });
 
     await expect(
-      hasCoInstructorPermission(
+      hasCoursePermission(
         { _id: 'co-instructor-1' },
         'course-1',
         PERMISSION_KEYS.QUESTION_BANK
@@ -107,7 +110,7 @@ describe('co-instructor permission utilities', () => {
     getUserCourseMembership.mockResolvedValue(null);
 
     await expect(
-      hasCoInstructorPermission({ _id: 'outsider-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission({ _id: 'outsider-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(false);
     expect(getUserCourseMembership).toHaveBeenCalledWith('outsider-1', 'course-1');
   });
@@ -116,54 +119,15 @@ describe('co-instructor permission utilities', () => {
     getUserCourseMembership.mockResolvedValue(null);
 
     await expect(
-      hasCoInstructorPermission({ _id: 'owner-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission({ _id: 'owner-1' }, 'course-1', PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(true);
     expect(settingsService.getSettings).not.toHaveBeenCalled();
   });
 
   it('recognizes only app administrators and owners as course managers', async () => {
-    await expect(isCourseManager({ _id: 'owner-1' }, 'course-1')).resolves.toBe(true);
-    await expect(isCourseManager({ _id: 'co-instructor-1' }, 'course-1')).resolves.toBe(
+    await expect(hasCoursePermission({ _id: 'owner-1' }, 'course-1', 'archiveCourse')).resolves.toBe(true);
+    await expect(hasCoursePermission({ _id: 'co-instructor-1' }, 'course-1', 'archiveCourse')).resolves.toBe(
       false
     );
-  });
-
-  it('writes the expected 403 response when the express guard denies access', async () => {
-    settingsService.getSettings.mockResolvedValueOnce({
-      coInstructorPermissions: { [PERMISSION_KEYS.SETTINGS]: false },
-    });
-    const status = jest.fn().mockReturnThis();
-    const json = jest.fn();
-
-    await expect(
-      assertCoInstructorPermission(
-        { user: { _id: 'co-instructor-1' } },
-        { status, json },
-        'course-1',
-        PERMISSION_KEYS.SETTINGS
-      )
-    ).resolves.toBe(false);
-
-    expect(status).toHaveBeenCalledWith(403);
-    expect(json).toHaveBeenCalledWith({
-      error: "You don't have permission to perform this action in this course.",
-    });
-  });
-
-  it('returns true without writing a response when the express guard allows access', async () => {
-    const status = jest.fn().mockReturnThis();
-    const json = jest.fn();
-
-    await expect(
-      assertCoInstructorPermission(
-        { user: { _id: 'owner-1' } },
-        { status, json },
-        'course-1',
-        PERMISSION_KEYS.CREATE_QUIZ
-      )
-    ).resolves.toBe(true);
-
-    expect(status).not.toHaveBeenCalled();
-    expect(json).not.toHaveBeenCalled();
   });
 });

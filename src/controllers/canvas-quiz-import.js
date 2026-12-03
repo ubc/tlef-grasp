@@ -2,14 +2,7 @@
 // per-quiz commit. Both receive the export zip as a multipart upload.
 const { previewCanvasImport, commitCanvasQuiz } = require('../services/canvas-quiz-import');
 const { CanvasImportError } = require('../utils/canvas-qti-package');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { isFaculty } = require('../utils/auth');
-const {
-  assertCoInstructorPermission,
-  hasCoInstructorPermission,
-  PERMISSION_KEYS,
-} = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
+const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
 
 const NO_FILE = 'Upload a Canvas quiz export (.zip).';
 const NO_QUIZ = 'Choose a Canvas quiz to import.';
@@ -39,22 +32,15 @@ async function authorizeImport(req, res) {
     res.status(400).json({ error: 'Course ID is required' });
     return null;
   }
-  if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-    res.status(403).json({ error: 'User is not in course' });
-    return null;
-  }
   // Saving questions and storing their images are separate permissions; an
   // import does both.
-  if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return null;
-  if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_BANK))) return null;
-  if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return null;
-  if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_BANK))) return null;
+  if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return null;
+  if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return null;
 
-  // Approving is faculty-only elsewhere (the status route), and so is creating
-  // a quiz (the quiz routes), which co-instructors can also be denied.
-  const canApprove = await isFaculty(req.user);
-  const canCreateQuizzes =
-    canApprove && (await hasCoInstructorPermission(req.user, courseId, PERMISSION_KEYS.CREATE_QUIZ));
+  // Approving and creating quizzes are permissions of their own; without
+  // them the import still saves the questions, as drafts.
+  const canApprove = await canInCourse(req, courseId, 'approveQuestions');
+  const canCreateQuizzes = await canInCourse(req, courseId, 'createQuiz');
   return { courseId, permissions: { canApprove, canCreateQuizzes } };
 }
 

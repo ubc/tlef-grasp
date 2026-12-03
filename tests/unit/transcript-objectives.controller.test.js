@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Learning objectives from a Panopto transcript (issue #218): which materials
 // may be read, what the model is sent, and what comes back. Nothing is saved
 // by this endpoint, so no objective service is involved.
@@ -15,13 +18,7 @@ jest.mock('../../src/services/material', () => ({ getMaterialBySourceId: mockGet
 jest.mock('../../src/services/material-outline', () => ({ getOutline: mockGetOutline }));
 jest.mock('../../src/services/settings', () => ({ getSettings: mockGetSettings }));
 jest.mock('../../src/utils/course-access', () => ({ hasStaffAccessInCourse: mockHasStaffAccessInCourse }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: mockAssertCoInstructorPermission,
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: mockAssertTaPermission,
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 
 const {
@@ -128,7 +125,7 @@ describe('generateTranscriptObjectivesHandler', () => {
       await generateTranscriptObjectivesHandler(buildRequest(), res);
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json.mock.calls[0][0]).toMatchObject({ success: false, code: 'FEATURE_DISABLED' });
-      expect(mockHasStaffAccessInCourse).not.toHaveBeenCalled();
+      expect(coursePermissions.checks()).toEqual([]);
       expect(mockGetMaterialBySourceId).not.toHaveBeenCalled();
       expect(mockGenerateStructured).not.toHaveBeenCalled();
     }
@@ -242,6 +239,7 @@ describe('generateTranscriptObjectivesHandler', () => {
 
   it('turns away someone without staff access to the course before reading anything', async () => {
     mockHasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = buildResponse();
     await generateTranscriptObjectivesHandler(buildRequest(), res);
     expect(res.status).toHaveBeenCalledWith(403);
@@ -249,15 +247,12 @@ describe('generateTranscriptObjectivesHandler', () => {
   });
 
   it('stops when a co-instructor or TA lacks question generation', async () => {
-    // The permission helper writes its own 403 and answers false.
-    mockAssertTaPermission.mockResolvedValue(false);
+    coursePermissions.setRole('ta', { questionGeneration: false });
     const res = buildResponse();
     await generateTranscriptObjectivesHandler(buildRequest(), res);
-    expect(mockAssertTaPermission).toHaveBeenCalledWith(
-      expect.anything(), res, COURSE_ID, 'questionGeneration'
-    );
+    expect(coursePermissions.checks()).toContainEqual({ courseId: String(COURSE_ID), key: 'questionGeneration' });
     expect(mockGetMaterialBySourceId).not.toHaveBeenCalled();
-    expect(res.json).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
   });
 
   it('reports a recording that teaches nothing as a 422 with the reason', async () => {

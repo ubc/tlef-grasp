@@ -26,14 +26,8 @@ const {
 } = require('../services/course-section');
 const { isFaculty } = require('../utils/auth');
 const { TA_COURSE_ROLE, hasStaffAccessInCourse, resolveCourseRole } = require('../utils/course-access');
-const { isCourseManager } = require('../utils/co-instructor-permissions');
-const {
-  TA_PERMISSION_KEYS,
-  ALL_TA_PERMISSION_KEYS,
-  getEffectiveTaPermissions,
-  sanitizeTaPermissions,
-  assertTaPermission,
-} = require('../utils/ta-permissions');
+const { ALL_TA_PERMISSION_KEYS, getEffectiveTaPermissions, sanitizeTaPermissions } = require('../utils/ta-permissions');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 // Roles an instructor may grant when adding someone by hand (issue #115).
 // 'member' is a plain membership: the person's effective course role then
@@ -105,26 +99,13 @@ async function applyTaDemotion(userId, courseId, actorId, { membershipRemoved = 
 }
 
 /**
- * Shared guard for TA promotion/demotion: the requester must be faculty (an
- * instructor or app administrator) and a member of the course, and may not
- * target themselves. The /api/users mount is additionally faculty-gated in
- * server.js; this re-check keeps the handlers safe on their own.
+ * Shared guard for TA promotion/demotion: the requester needs manageTaRoles
+ * in the course, and may not target themselves.
  * Returns the target's membership doc, or null after sending the error.
  */
 async function assertCanManageCourseRoles(req, res, courseId, targetUserId) {
-  if (!(await isFaculty(req.user))) {
-    res.status(403).json({
-      success: false,
-      error: "Only instructors can change course roles",
-    });
-    return null;
-  }
-
+  if (!(await assertCoursePermission(req, res, courseId, 'manageTaRoles'))) return null;
   const requesterId = requesterIdOf(req);
-  if (!(await isUserInCourse(requesterId, courseId))) {
-    res.status(403).json({ success: false, error: "User is not in course" });
-    return null;
-  }
 
   if (!targetUserId) {
     res.status(400).json({ success: false, error: "userId is required" });
@@ -355,22 +336,9 @@ const getCourseUsersHandler = async (req, res) => {
 
     console.log("Checking if user is in course:", { userId, courseId, userIdType: typeof userId, courseIdType: typeof courseId });
 
-    if (!(await isUserInCourse(userId, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "User is not in course"
-      });
-    }
-
-    // This page is available to faculty, genuine staff, and promoted TAs in
-    // this course. A promoted TA must not inherit access in another course.
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "Staff access is not granted in this course"
-      });
-    }
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.USERS))) return;
+    // Faculty, genuine staff and TAs of this course. A promoted TA holds no
+    // role in any other course, so gets nothing there.
+    if (!(await assertCoursePermission(req, res, courseId, 'users'))) return;
 
     console.log("Fetching course users for courseId:", courseId);
     const courseUsers = await getCourseUsers(courseId);
@@ -453,16 +421,7 @@ const searchUsersNotInCourseHandler = async (req, res) => {
     const { courseId } = req.params;
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
 
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({
-        success: false,
-        error: "Only faculty can search for users to add",
-      });
-    }
-
-    if (!(await isUserInCourse(requesterIdOf(req), courseId))) {
-      return res.status(403).json({ success: false, error: "User is not in course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'manageRoster'))) return;
 
     if (query.length < SEARCH_MIN_LENGTH) {
       return res.status(400).json({
@@ -501,22 +460,8 @@ const addUserToCourseHandler = async (req, res) => {
     const { courseId } = req.params;
     const { userId, role = ADD_ROLES.MEMBER } = req.body || {};
 
-    // Only faculty can add users to courses
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "Only faculty can add users to courses" 
-      });
-    }
-
-    // Check if current user is in course
+    if (!(await assertCoursePermission(req, res, courseId, 'manageRoster'))) return;
     const actorId = requesterIdOf(req);
-    if (!(await isUserInCourse(actorId, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "User is not in course"
-      });
-    }
 
     if (!userId) {
       return res.status(400).json({
@@ -593,21 +538,7 @@ const removeUserFromCourseHandler = async (req, res) => {
   try {
     const { courseId, userId } = req.params;
 
-    // Only faculty can remove users from courses
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({ 
-        success: false,
-        error: "Only faculty can remove users from courses" 
-      });
-    }
-
-    // Check if current user is in course
-    if (!(await isUserInCourse(req.user.id || req.user._id, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "User is not in course"
-      });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'manageRoster'))) return;
 
     // Prevent removing yourself from the course
     const currentUserId = String(req.user.id || req.user._id);
@@ -631,12 +562,10 @@ const removeUserFromCourseHandler = async (req, res) => {
     // instructor; co-instructors can only remove non-instructor users.
     const targetUser = await getUserById(userId);
     const targetIsFaculty = targetUser ? await isFaculty(targetUser) : false;
-    if (targetIsFaculty && !(await isCourseManager(req.user, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "Only the course owner can remove other instructors"
-      });
-    }
+    if (
+      targetIsFaculty &&
+      !(await assertCoursePermission(req, res, courseId, 'removeInstructors', "Only the course owner can remove other instructors"))
+    ) return;
 
     // Read the membership before it goes: the audit entry records the role
     // being revoked, and a TA's promoted affiliation has to be reconsidered.
@@ -694,16 +623,7 @@ const getCourseAccessLogHandler = async (req, res) => {
   try {
     const { courseId } = req.params;
 
-    if (!(await isFaculty(req.user))) {
-      return res.status(403).json({
-        success: false,
-        error: "Only instructors can view the access history",
-      });
-    }
-
-    if (!(await isUserInCourse(requesterIdOf(req), courseId))) {
-      return res.status(403).json({ success: false, error: "User is not in course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'accessLog'))) return;
 
     const requested = parseInt(req.query.limit, 10);
     const limit = Number.isFinite(requested) && requested > 0

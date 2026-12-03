@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 /**
  * Deleting a material must also remove the objective links that point at it.
  * Left behind, they made the objective look linked while every lookup of its
@@ -28,13 +31,7 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
 }));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
@@ -120,11 +117,12 @@ describe('deleteMaterialHandler', () => {
 
   it('checks course access against the material’s own course', async () => {
     courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await deleteMaterialHandler(deleteRequest(), res);
 
-    expect(courseAccess.hasStaffAccessInCourse).toHaveBeenCalledWith(expect.anything(), 'course-1');
+    expect(coursePermissions.checks()).toContainEqual(expect.objectContaining({ courseId: 'course-1' }));
     expect(res.status).toHaveBeenCalledWith(403);
     expect(materialService.deleteMaterial).not.toHaveBeenCalled();
   });

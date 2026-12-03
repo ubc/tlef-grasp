@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const { ObjectId } = require('mongodb');
 
 jest.mock('../../src/services/objective', () => ({
@@ -19,13 +22,7 @@ jest.mock('../../src/services/objective-material', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_GENERATION: 'questionGeneration' },
 }));
 
 const objectiveService = require('../../src/services/objective');
@@ -67,7 +64,7 @@ describe('POST /api/objective/:id/granular', () => {
       res
     );
 
-    expect(courseAccess.hasStaffAccessInCourse).toHaveBeenCalledWith({ id: 'u1' }, courseId);
+    expect(coursePermissions.checks()).toContainEqual(expect.objectContaining({ courseId: String(courseId) }));
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ success: true, addedCount: 1 })
     );
@@ -75,6 +72,7 @@ describe('POST /api/objective/:id/granular', () => {
 
   it('403s a user outside the course', async () => {
     courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
     await appendGranularObjectivesHandler(makeReq(entropy), res);
 

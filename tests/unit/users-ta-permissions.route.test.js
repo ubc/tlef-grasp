@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // TA permission management endpoint:
 // PUT /api/users/course/:courseId/ta-permissions — instructor-only (same
 // guard as promotion/demotion), target must be a TA in the course, payload
@@ -67,6 +70,13 @@ const taUser = {
 };
 const studentUser = { _id: 'stu-1', id: 'stu-1', puid: 'stu-1', affiliation: ['student'] };
 
+// Callers' roles in the course, for the shared permission mock.
+beforeEach(() => {
+  coursePermissions.setRoleFor(instructor._id, 'instructor');
+  coursePermissions.setRoleFor(taUser._id, 'ta');
+  coursePermissions.setRoleFor(studentUser._id, null);
+});
+
 function buildApp(user) {
   const app = express();
   app.use((req, _res, next) => {
@@ -132,6 +142,7 @@ describe('PUT /api/users/course/:courseId/ta-permissions', () => {
 
   it('rejects an instructor who is not a member of the course', async () => {
     userCourseService.isUserInCourse.mockResolvedValue(false);
+    coursePermissions.setRoleFor(instructor._id, null);
 
     const res = await request(buildApp(instructor))
       .put(permissionsUrl)

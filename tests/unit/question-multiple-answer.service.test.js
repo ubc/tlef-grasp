@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Multiple-answer questions ("select all that apply") store their correct
 // options as a list of letters. Saving or editing one must leave it gradeable:
 // at least one option marked correct, and only options it has. The other types
@@ -8,13 +10,8 @@ jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
   ...jest.requireActual('../../src/utils/ta-permissions'),
-  assertTaPermission: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),

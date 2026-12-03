@@ -1,21 +1,18 @@
 /**
- * TA permission checks (backend).
+ * The TA permission map: which keys it holds, how a stored map expands, and
+ * what an instructor may save (issue #80).
  *
- * Thin wrappers over utils/course-permissions.js, which decides every course
- * permission for every role (issue #80). The instructor grants or withholds
- * individual pages per TA, stored on the membership as `taPermissions` (a
- * key -> boolean map, only `false` turns a page off). TAs can only ever hold
- * the keys shared/permission-catalog.json opens to the 'ta' role; settings is
- * never among them.
- *
- * New code should call hasCoursePermission / assertCoursePermission directly.
+ * The instructor grants or withholds individual pages per TA, stored on the
+ * membership as `taPermissions` (a key -> boolean map, only `false` turns a
+ * page off). TAs can only ever hold the keys shared/permission-catalog.json
+ * opens to the 'ta' role; settings is never among them. Whether a TA may do
+ * something is decided by utils/course-permissions.js like any other role.
  */
 
 const {
   COURSE_ROLES,
   isOpenToRole,
   resolvePermission,
-  hasCoursePermission,
 } = require('./course-permissions');
 
 const TA_PERMISSION_KEYS = {
@@ -78,36 +75,6 @@ function sanitizeTaPermissions(permissions) {
   return sanitized;
 }
 
-/**
- * Resolve whether a user may use a TA-gated feature in a course. Refuses
- * anyone without a staff role in the course; TAs are checked against their
- * map, everyone else against the rules for their own role.
- * @param {Object} user - The authenticated user (req.user)
- * @param {string} courseId - The course the action targets
- * @param {string} key - One of TA_PERMISSION_KEYS (or 'settings')
- * @returns {Promise<boolean>}
- */
-async function hasTaPermission(user, courseId, key) {
-  return hasCoursePermission(user, courseId, key);
-}
-
-/**
- * Express guard: verifies the TA permission and, when denied, sends a 403 and
- * returns false so the caller can bail out:
- *   if (!(await assertTaPermission(req, res, courseId, KEY))) return;
- */
-async function assertTaPermission(req, res, courseId, key) {
-  const allowed = await hasTaPermission(req.user, courseId, key);
-  if (!allowed) {
-    res.status(403).json({
-      success: false,
-      error: "Your TA role does not include access to this feature in this course.",
-    });
-    return false;
-  }
-  return true;
-}
-
 module.exports = {
   TA_PERMISSION_KEYS,
   TA_SETTINGS_KEY,
@@ -115,6 +82,4 @@ module.exports = {
   TA_GRANTABLE_PERMISSION_KEYS,
   getEffectiveTaPermissions,
   sanitizeTaPermissions,
-  hasTaPermission,
-  assertTaPermission,
 };

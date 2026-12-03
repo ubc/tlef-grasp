@@ -21,8 +21,9 @@ Testing Library unless a real need appears (FINANCEBOT explicitly deferred this 
 
 1. **Pure functions and business logic** — highest value per line:
    - `src/utils/auth.js` (`getUserRole`, role precedence, `isAppAdministrator`)
-   - `src/utils/co-instructor-permissions.js` (permission matrix — recently added,
-     security-relevant)
+   - `src/utils/course-permissions.js` and `shared/permission-catalog.json` (who may
+     do what in a course — security-relevant; the role x key table lives in
+     `tests/unit/course-permissions.matrix.test.js`)
    - `src/utils/slug.js`, `src/utils/structured-llm.js` (schema/output parsing),
      answer/`expr-eval` logic in `src/services/calculation-question.js`
    - Validation and shaping logic in `src/models/questions/` and `src/constants/`
@@ -33,7 +34,10 @@ Testing Library unless a real need appears (FINANCEBOT explicitly deferred this 
 3. **Route handlers via supertest** — mount a single router from `src/routes/` on a
    bare Express app, mock the service layer, and assert status codes + JSON bodies,
    including the auth guards (`ensureAuthenticatedAPI`, `requireRole`) returning
-   401/403 vs. passing through.
+   401/403 vs. passing through. For course permissions, mock
+   `src/utils/course-permissions` with `tests/fixtures/course-permissions-mock.js`
+   and set the caller's role (`setRole('ta', { questionBank: false })`); keys are
+   then decided by the real catalogue and resolver.
 
 Not worth unit testing: glue code with no branches, Express boilerplate,
 `src/server.js` (entry point — bootstraps real connections; exclude from coverage as
@@ -45,7 +49,7 @@ FINANCEBOT does), anything already fully covered by an E2E flow *and* free of lo
 tests/
   unit/
     auth.utils.test.js
-    co-instructor-permissions.test.js
+    course-permissions.matrix.test.js
     rag.service.test.js
     quiz.route.test.js
 jest.config.js               # repo root

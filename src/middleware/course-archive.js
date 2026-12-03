@@ -21,13 +21,12 @@
  * gate in `routes/courses.js` — they are the way back out.
  *
  * A request whose course cannot be resolved passes straight through. This is an
- * archived-state gate, not an authorization layer: the existing
- * `hasStaffAccessInCourse` / `assertCoInstructorPermission` / `assertTaPermission`
- * checks stay where they are and still run.
+ * archived-state gate, not an authorization layer: the handlers' own
+ * permission checks (assertCoursePermission) still run.
  */
 
 const { getCourseById } = require('../services/course');
-const { isCourseManager } = require('../utils/co-instructor-permissions');
+const { canInCourse } = require('../utils/course-permissions');
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -147,7 +146,8 @@ function requireActiveCourse({ resolve } = {}) {
                 if (!course || course.archived !== true) continue;
 
                 // Past this point the request touches an archived course.
-                if (!(await isCourseManager(req.user, courseId))) {
+                // Only those who may unarchive it still see an archived course.
+                if (!(await canInCourse(req, courseId, 'archiveCourse'))) {
                     return res.status(403).json({
                         error: ARCHIVED_ERROR,
                         message: 'This course has been archived by its instructor.',

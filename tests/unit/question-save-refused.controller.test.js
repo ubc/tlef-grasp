@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // A bank import must say how many questions were refused (a multiple-answer
 // question with no correct option, say), and why, whatever happened to the
 // rest. "Every question already exists" is only for imports where every
@@ -8,13 +10,8 @@ jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
   ...jest.requireActual('../../src/utils/ta-permissions'),
-  assertTaPermission: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),

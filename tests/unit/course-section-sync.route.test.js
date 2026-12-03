@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Per-section Academic API student sync and the add-sections sync (issue #113).
 //
 // POST /api/courses/:courseId/sections/:sectionId/sync-students replaced the

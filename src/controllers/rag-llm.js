@@ -20,8 +20,6 @@ const { getObjectiveWithMaterials, getDetailedObjectives } = require('../service
 const outlineService = require('../services/material-outline');
 const { renderOutlineBlock } = require('../utils/outline-text');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require("../utils/ta-permissions");
 const { getLLMModel, getReviewModel, getLLMProvider } = require('../utils/llm-provider');
 const { generateStructured } = require('../utils/structured-llm');
 const { generationLimiter } = require('../utils/generation-limiter');
@@ -41,6 +39,7 @@ const {
   normalizeQuestionText,
 } = require('../utils/question-generation');
 const { DEFAULT_PROMPTS, QUESTION_OUTPUT_RULES, QUESTION_TYPES, GENERATED_QUESTION_TYPES, QUESTION_REVIEW_PROMPT, QUESTION_REVIEW_MULTIPLE_ANSWER_NOTE, QUESTION_REVIEW_CALCULATION_NOTE, QUESTION_REVIEW_MATERIAL_NOTE, QUESTION_FIX_PROMPT, MAX_QUESTIONS_PER_OBJECTIVE } = require('../constants/app-constants');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 /**
  * Objective-generation context size that warrants a warning. Not a limit:
@@ -322,11 +321,7 @@ const addDocumentToRagHandler = async (req, res) => {
     if (!cid) {
       return res.status(400).json({ error: "A courseId is required" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, cid))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, cid, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-    if (!(await assertTaPermission(req, res, cid, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+    if (!(await assertCoursePermission(req, res, cid, 'courseMaterials'))) return;
 
     const chunkIds = await ragService.addDocumentToRAG(content, metadata, cid);
 
@@ -425,11 +420,7 @@ const generateQuestionsWithRagHandler = async (req, res) => {
     if (!courseId) {
       return res.status(400).json({ error: "A courseId is required" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     // Ensure we have either an objective ID or material IDs for RAG context
     if (!learningObjectiveId && (!materialIds || !Array.isArray(materialIds) || materialIds.length === 0)) {
@@ -906,14 +897,10 @@ const deleteDocumentHandler = async (req, res) => {
       return res.status(404).json({ error: "Course current material attached to not found" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
     // Same permissions as deleting the material itself (material controller):
     // removing its chunks is a course-materials write, which an instructor
     // may have withheld from a co-instructor or TA.
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.COURSE_MATERIALS))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.COURSE_MATERIALS))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'courseMaterials'))) return;
 
     if (!sourceId) {
       return res.status(400).json({
@@ -965,14 +952,7 @@ const generateLearningObjectivesHandler = async (req, res) => {
     }
 
     // Check user permissions
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({
-        success: false,
-        error: "User is not in course",
-      });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     // Outlines are read by sourceId alone, across every course, so each
     // selected material must be checked to be this course's.
@@ -1627,9 +1607,7 @@ const reviewQuestionsHandler = async (req, res) => {
     if (questions.some((q) => String(q?.courseId) !== String(courseId))) {
       return res.status(400).json({ success: false, error: "All questions must belong to the same course" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "User is not in course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     // Resolve Course Name from courseId
     let courseName = "N/A";
@@ -1644,8 +1622,6 @@ const reviewQuestionsHandler = async (req, res) => {
         console.warn("Failed to fetch course details for review:", dbErr.message);
       }
     }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
 
     console.log(`=== REVIEWING ${questions.length} QUESTIONS FOR COURSE: ${courseName} ===`);
     const reviewSettings = await settingsService.getSettings(courseId);

@@ -1,7 +1,6 @@
 const settingsService = require('../services/settings');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, isCourseManager, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_SETTINGS_KEY } = require('../utils/ta-permissions');
+const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
 
 /**
  * Get application settings handler
@@ -38,29 +37,25 @@ const updateSettingsHandler = async (req, res) => {
         if (!courseId) {
             return res.status(400).json({ success: false, error: 'Course ID is required' });
         }
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ success: false, error: 'Staff access is not granted in this course' });
-        }
-        if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.SETTINGS))) return;
-        // TAs may never edit course settings — this is where their own
-        // permissions are managed, so allowing it would be self-escalation.
-        if (!(await assertTaPermission(req, res, courseId, TA_SETTINGS_KEY))) return;
+        // TAs never hold 'settings' (the catalogue does not open it to them):
+        // this is where their own permissions are managed.
+        if (!(await assertCoursePermission(req, res, courseId, 'settings'))) return;
         const updateData = { ...req.body };
-        // Only the course owner / app admins may change the co-instructor
-        // permission map itself — stop a co-instructor with Settings access from
-        // self-escalating. Other settings (prompts, bloom) are still saved.
-        // Generation controls are course-owner-only for the same reason: they
-        // change what every co-instructor's generation costs and whether
-        // flagged questions are repaired. Checked once, since all three keys
-        // share the requirement.
-        const OWNER_ONLY_KEYS = [
-            'coInstructorPermissions',
-            'reasoningEffort',
-            'autoFixEnabled',
-        ];
-        const ownerOnlyEdits = OWNER_ONLY_KEYS.filter((key) => key in updateData);
-        if (ownerOnlyEdits.length > 0 && !(await isCourseManager(req.user, courseId))) {
-            for (const key of ownerOnlyEdits) delete updateData[key];
+        // Some fields need a permission of their own, held only by the owner
+        // and app administrators: the co-instructor permission map (so a
+        // co-instructor with Settings access cannot self-escalate) and the
+        // generation controls (they change what everyone's generation costs
+        // and whether flagged questions are repaired). Other settings
+        // (prompts, bloom) are still saved.
+        const FIELD_PERMISSIONS = {
+            coInstructorPermissions: 'managePermissions',
+            reasoningEffort: 'editGenerationSettings',
+            autoFixEnabled: 'editGenerationSettings',
+        };
+        for (const [field, key] of Object.entries(FIELD_PERMISSIONS)) {
+            if (field in updateData && !(await canInCourse(req, courseId, key))) {
+                delete updateData[field];
+            }
         }
         const result = await settingsService.updateSettings(courseId, updateData);
         res.json({

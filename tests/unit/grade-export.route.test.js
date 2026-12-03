@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Who may download a section's grade CSV (issue #126): instructors and app
 // administrators, only for sections they may see; never TAs or students. The
 // real role check (middleware/auth + utils/auth) runs; services are mocked.
@@ -52,6 +55,10 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  coursePermissions.setRoleFor(FACULTY._id, 'instructor');
+  coursePermissions.setRoleFor(ADMIN._id, 'admin');
+  coursePermissions.setRoleFor(TA._id, 'ta');
+  coursePermissions.setRoleFor(STUDENT._id, null);
   getCourseById.mockResolvedValue({ _id: COURSE_ID, courseCode: 'CHEM 123' });
   getSectionsForViewer.mockResolvedValue({ seeAll: false, sections: [SECTION] });
   gradeExportService.getSectionGradeOverview.mockResolvedValue({ studentCount: 3, quizzes: [] });

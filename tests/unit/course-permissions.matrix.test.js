@@ -1,36 +1,28 @@
-// Behaviour snapshot for every course role x permission key (issue #80).
+// Who may do what in a course, for every course role x permission key
+// (issue #80). The expected table is the specification: the resolver in
+// utils/course-permissions.js must give exactly this answer for every cell.
 //
-// Each `gate` below reproduces exactly what a request has to pass today for
-// that key: the role the route or its mount requires (requireRole in
-// server.js and routes/*), then hasStaffAccessInCourse, then whatever the
-// handler checks. The expected table records who is allowed. The unified
-// resolver in utils/course-permissions.js must give the same answer for every
-// cell, so later phases can move call sites onto it without changing who can
-// do what.
-//
-// The one cell marked CHANGED differs from the code before the unified
-// resolver: TAs are no longer caught by the co-instructor map (an owner
-// switching a page off for co-instructors used to switch it off for every TA
-// too).
+// Phase 1 (PR #240) wrote this table by replaying what every route and
+// handler checked before the resolver existed (the route's requireRole, then
+// hasStaffAccessInCourse, then the co-instructor and TA maps) and showed the
+// resolver agreed cell for cell. The one intended difference: TAs are no
+// longer restricted by the co-instructor map. Phase 2 moved every handler onto
+// the resolver, so the table is now checked against it alone.
 
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 jest.mock('../../src/services/user-course', () => ({
   getUserCourseMembership: jest.fn(),
-  isUserInCourse: jest.fn(),
 }));
 jest.mock('../../src/services/user', () => ({ getUserById: jest.fn() }));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn() }));
 
-const { getUserCourseMembership, isUserInCourse } = require('../../src/services/user-course');
+const { getUserCourseMembership } = require('../../src/services/user-course');
 const { getUserById } = require('../../src/services/user');
 const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
-const { isFaculty, hasMinimumRole, ROLES } = require('../../src/utils/auth');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
-const { hasCoInstructorPermission, isCourseManager } = require('../../src/utils/co-instructor-permissions');
-const { hasTaPermission } = require('../../src/utils/ta-permissions');
-const { hasCoursePermission, getCoursePermissions } = require('../../src/utils/course-permissions');
+const { PERMISSION_KEYS, hasCoursePermission, getCoursePermissions } = require('../../src/utils/course-permissions');
 
 const COURSE_ID = 'course-1';
 
@@ -76,73 +68,12 @@ beforeEach(() => {
     if (doc.courseRole === 'ta' && taPermissions) doc.taPermissions = taPermissions;
     return doc;
   });
-  isUserInCourse.mockImplementation(async (userId) => !!memberships[String(userId)]);
   getUserById.mockImplementation(async (userId) => DB_USERS[String(userId)] || null);
 });
 
 afterAll(() => {
   delete process.env.APP_ADMINISTRATOR;
 });
-
-// --- What the controllers check today, per key ----------------------------
-
-const both = (key) => async (user) =>
-  (await hasCoInstructorPermission(user, COURSE_ID, key)) && (await hasTaPermission(user, COURSE_ID, key));
-const taOnly = (key) => async (user) => hasTaPermission(user, COURSE_ID, key);
-const coOnly = (key) => async (user) => hasCoInstructorPermission(user, COURSE_ID, key);
-const facultyOnly = async (user) => isFaculty(user);
-const managerOnly = async (user) => isCourseManager(user, COURSE_ID);
-const pass = async () => true;
-const all = (...gates) => async (user) => {
-  for (const gate of gates) if (!(await gate(user))) return false;
-  return true;
-};
-// requireRole on the route or its mount.
-const route = (minRole) => async (user) => hasMinimumRole(user, minRole);
-const STAFF_ROUTE = route(ROLES.STAFF);
-const FACULTY_ROUTE = route(ROLES.FACULTY);
-
-const GATES = {
-  // /api/material, /api/objective, /api/question, /api/rag-llm (STAFF mounts)
-  courseMaterials: all(STAFF_ROUTE, both('courseMaterials')),
-  questionGeneration: all(STAFF_ROUTE, both('questionGeneration')),
-  questionBank: all(STAFF_ROUTE, both('questionBank')),
-  // PUT /api/courses/:id/settings (STAFF route)
-  settings: all(STAFF_ROUTE, both('settings')),
-  // Pages gated by the TA map only (quiz.js, users.js)
-  dashboard: taOnly('dashboard'),
-  quizzes: taOnly('quizzes'),
-  quizScores: all(STAFF_ROUTE, taOnly('quizScores')),
-  questionFlags: all(STAFF_ROUTE, taOnly('questionFlags')),
-  users: all(STAFF_ROUTE, taOnly('users')),
-  mySections: taOnly('mySections'),
-  // POST/PUT/DELETE /api/quiz and quiz questions (FACULTY routes)
-  createQuiz: all(FACULTY_ROUTE, coOnly('createQuiz')),
-  // PUT /api/quiz/:id/student/:userId/grade (FACULTY route)
-  gradeAttempts: all(FACULTY_ROUTE, taOnly('quizScores')),
-  // /api/quiz/course/:id/grade-export (FACULTY route, then section ownership)
-  gradeExport: all(FACULTY_ROUTE, pass),
-  // Quiz schedules and the bulk shift (FACULTY routes)
-  shiftDeadlines: FACULTY_ROUTE,
-  // isFaculty after the staff check (question.js, objective.js, courses.js, users.js)
-  approveQuestions: facultyOnly,
-  deleteQuestions: facultyOnly,
-  manageRoster: facultyOnly,
-  manageTaRoles: facultyOnly,
-  manageSections: facultyOnly,
-  enrollmentCode: facultyOnly,
-  accessLog: facultyOnly,
-  // /api/analytics (FACULTY mount, and isFaculty again in the handler)
-  analytics: all(FACULTY_ROUTE, facultyOnly),
-  // isCourseManager (settings.js owner-only fields, courses.js archive, users.js)
-  editGenerationSettings: managerOnly,
-  managePermissions: managerOnly,
-  removeInstructors: managerOnly,
-  archiveCourse: managerOnly,
-};
-
-const todayAllows = async (person, key) =>
-  (await hasStaffAccessInCourse(people[person], COURSE_ID)) && (await GATES[key](people[person]));
 
 // --- Expected: who is allowed, with every stored map at its default ---------
 
@@ -179,6 +110,7 @@ const EXPECTED = {
   managePermissions: MANAGERS,
   removeInstructors: MANAGERS,
   archiveCourse: MANAGERS,
+  renameCourse: MANAGERS,
 };
 
 const PEOPLE = Object.keys(people);
@@ -194,17 +126,7 @@ describe('staff access', () => {
   });
 });
 
-describe('every gate, with default permissions', () => {
-  it('covers every key in the table', () => {
-    expect(Object.keys(GATES).sort()).toEqual(Object.keys(EXPECTED).sort());
-  });
-
-  it.each(cells)('%s for %s → %s', async (key, person, allowed) => {
-    await expect(todayAllows(person, key)).resolves.toBe(allowed);
-  });
-});
-
-describe('the unified resolver gives the same answer as every gate', () => {
+describe('the resolver, with default permissions', () => {
   it.each(cells)('%s for %s → %s', async (key, person, allowed) => {
     await expect(hasCoursePermission(people[person], COURSE_ID, key)).resolves.toBe(allowed);
   });
@@ -217,36 +139,42 @@ describe('the unified resolver gives the same answer as every gate', () => {
   });
 });
 
+const allows = (person, key) => hasCoursePermission(people[person], COURSE_ID, key);
+
+it('the table covers every key in the catalogue', () => {
+  expect(Object.keys(EXPECTED).sort()).toEqual([...PERMISSION_KEYS].sort());
+});
+
 describe('stored maps', () => {
   it('the co-instructor map restricts instructors and staff, never the owner or admin', async () => {
     coInstructorPermissions = { courseMaterials: false, createQuiz: false, settings: false };
     for (const key of ['courseMaterials', 'createQuiz', 'settings']) {
-      expect(await todayAllows('instructor', key)).toBe(false);
-      expect(await todayAllows('staff', key)).toBe(false);
-      expect(await todayAllows('owner', key)).toBe(true);
-      expect(await todayAllows('admin', key)).toBe(true);
+      expect(await allows('instructor', key)).toBe(false);
+      expect(await allows('staff', key)).toBe(false);
+      expect(await allows('owner', key)).toBe(true);
+      expect(await allows('admin', key)).toBe(true);
     }
-    expect(await todayAllows('instructor', 'questionBank')).toBe(true);
+    expect(await allows('instructor', 'questionBank')).toBe(true);
   });
 
-  // CHANGED: the co-instructor map used to apply to TAs as well.
+  // Before the resolver, the co-instructor map applied to TAs as well.
   it('the co-instructor map does not restrict TAs', async () => {
     coInstructorPermissions = { courseMaterials: false, questionBank: false };
-    expect(await todayAllows('ta', 'courseMaterials')).toBe(true);
-    expect(await todayAllows('ta', 'questionBank')).toBe(true);
+    expect(await allows('ta', 'courseMaterials')).toBe(true);
+    expect(await allows('ta', 'questionBank')).toBe(true);
   });
 
   it('a TA map switches pages off for that TA only', async () => {
     taPermissions = { questionBank: false };
-    expect(await todayAllows('ta', 'questionBank')).toBe(false);
-    expect(await todayAllows('ta', 'courseMaterials')).toBe(true);
-    expect(await todayAllows('instructor', 'questionBank')).toBe(true);
+    expect(await allows('ta', 'questionBank')).toBe(false);
+    expect(await allows('ta', 'courseMaterials')).toBe(true);
+    expect(await allows('instructor', 'questionBank')).toBe(true);
   });
 
   it('a TA map cannot switch on a page TAs are never given', async () => {
     taPermissions = { quizScores: true, settings: true, createQuiz: true };
-    expect(await todayAllows('ta', 'quizScores')).toBe(false);
-    expect(await todayAllows('ta', 'settings')).toBe(false);
-    expect(await todayAllows('ta', 'createQuiz')).toBe(false);
+    expect(await allows('ta', 'quizScores')).toBe(false);
+    expect(await allows('ta', 'settings')).toBe(false);
+    expect(await allows('ta', 'createQuiz')).toBe(false);
   });
 });

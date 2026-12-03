@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Canvas scopes (CANVAS_SCOPES) and the capabilities they enable
 // (src/lms/canvas-scopes.js). On a developer key with Enforce Scopes, any Canvas
 // API call outside the token's scopes fails with 401, so the scope map must list
@@ -72,15 +74,8 @@ jest.mock('../../src/services/material-ingest', () => ({
   ingestMaterialFile: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn(),
-  isCourseManager: jest.fn(),
-  PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
-}));
 
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn(),
-  TA_PERMISSION_KEYS: { COURSE_MATERIALS: 'courseMaterials' },
 }));
 
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
@@ -94,8 +89,6 @@ const quizService = require('../../src/services/quiz');
 const quizScheduleService = require('../../src/services/quiz-schedule');
 const quizLmsAssignmentService = require('../../src/services/quiz-lms-assignment');
 const { ingestMaterialFile } = require('../../src/services/material-ingest');
-const { assertCoInstructorPermission } = require('../../src/utils/co-instructor-permissions');
-const { assertTaPermission } = require('../../src/utils/ta-permissions');
 const { createCanvasRouter } = require('../../src/routes/lms-canvas');
 const {
   CANVAS_CAPABILITIES,
@@ -363,8 +356,6 @@ describe('Canvas scope coverage', () => {
     }]);
     lmsSectionLinkService.setCanvasSectionLink.mockResolvedValue({ provider: 'canvas' });
     syncSectionRoster.mockResolvedValue({ status: 'applied', summary: {} });
-    assertCoInstructorPermission.mockResolvedValue(true);
-    assertTaPermission.mockResolvedValue(true);
     findLmsImportedMaterials.mockResolvedValue([]);
     ingestMaterialFile.mockResolvedValue({ sourceId: 'source-1', documentTitle: 'Lecture 1.pdf' });
     quizService.getQuizById.mockResolvedValue({ _id: 'quiz-1', courseId: 'course-1', name: 'Quiz 1' });

@@ -31,10 +31,9 @@ const {
   TA_GRANTABLE_PERMISSION_KEYS,
   getEffectiveTaPermissions,
   sanitizeTaPermissions,
-  hasTaPermission,
-  assertTaPermission,
-} = require('../../src/utils/ta-permissions');
+  } = require('../../src/utils/ta-permissions');
 
+const { hasCoursePermission } = require('../../src/utils/course-permissions');
 const { grantTaPage } = require('../fixtures/ta-grant');
 
 const COURSE_ID = 'course-1';
@@ -96,11 +95,11 @@ describe('sanitizeTaPermissions', () => {
   });
 });
 
-describe('hasTaPermission', () => {
+describe('hasCoursePermission for TAs', () => {
   it('allows faculty who are members of the course', async () => {
     getUserCourseMembership.mockResolvedValue({ userId: 'prof-1', courseId: COURSE_ID });
     await expect(
-      hasTaPermission(faculty, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission(faculty, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(true);
   });
 
@@ -113,7 +112,7 @@ describe('hasTaPermission', () => {
   ])('refuses %s who are not members of the course', async (_label, user) => {
     getUserCourseMembership.mockResolvedValue(null);
     await expect(
-      hasTaPermission(user, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_GENERATION)
+      hasCoursePermission(user, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_GENERATION)
     ).resolves.toBe(false);
   });
 
@@ -122,7 +121,7 @@ describe('hasTaPermission', () => {
     process.env.APP_ADMINISTRATOR = 'admin-1';
     try {
       await expect(
-        hasTaPermission({ _id: 'admin-1', puid: 'admin-1' }, COURSE_ID, TA_PERMISSION_KEYS.USERS)
+        hasCoursePermission({ _id: 'admin-1', puid: 'admin-1' }, COURSE_ID, TA_PERMISSION_KEYS.USERS)
       ).resolves.toBe(true);
       expect(getUserCourseMembership).not.toHaveBeenCalled();
     } finally {
@@ -134,14 +133,14 @@ describe('hasTaPermission', () => {
   it('never restricts a non-TA membership (genuine SAML staff)', async () => {
     getUserCourseMembership.mockResolvedValue({ userId: 'staff-1', courseId: COURSE_ID });
     await expect(
-      hasTaPermission(samlStaff, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission(samlStaff, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(true);
   });
 
   it('allows a TA whose map does not mention a grantable key (default allow)', async () => {
     getUserCourseMembership.mockResolvedValue({ courseRole: 'ta' });
     await expect(
-      hasTaPermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(true);
   });
 
@@ -155,13 +154,13 @@ describe('hasTaPermission', () => {
     TA_PERMISSION_KEYS.MY_SECTIONS,
   ])('denies a TA the %s page even when their map grants it', async (key) => {
     getUserCourseMembership.mockResolvedValue({ courseRole: 'ta', taPermissions: { [key]: true } });
-    await expect(hasTaPermission(taUser, COURSE_ID, key)).resolves.toBe(false);
+    await expect(hasCoursePermission(taUser, COURSE_ID, key)).resolves.toBe(false);
   });
 
   it('never restricts SAML staff on pages TAs cannot be granted', async () => {
     getUserCourseMembership.mockResolvedValue({ userId: 'staff-1', courseId: COURSE_ID });
     await expect(
-      hasTaPermission(samlStaff, COURSE_ID, TA_PERMISSION_KEYS.QUIZ_SCORES)
+      hasCoursePermission(samlStaff, COURSE_ID, TA_PERMISSION_KEYS.QUIZ_SCORES)
     ).resolves.toBe(true);
   });
 
@@ -170,7 +169,7 @@ describe('hasTaPermission', () => {
     try {
       getUserCourseMembership.mockResolvedValue({ courseRole: 'ta' });
       await expect(
-        hasTaPermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUIZ_SCORES)
+        hasCoursePermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUIZ_SCORES)
       ).resolves.toBe(true);
     } finally {
       release();
@@ -183,50 +182,17 @@ describe('hasTaPermission', () => {
       taPermissions: { questionBank: false },
     });
     await expect(
-      hasTaPermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
+      hasCoursePermission(taUser, COURSE_ID, TA_PERMISSION_KEYS.QUESTION_BANK)
     ).resolves.toBe(false);
   });
 
   it('always denies the settings key for TAs, even with no stored map', async () => {
     getUserCourseMembership.mockResolvedValue({ courseRole: 'ta' });
-    await expect(hasTaPermission(taUser, COURSE_ID, TA_SETTINGS_KEY)).resolves.toBe(false);
+    await expect(hasCoursePermission(taUser, COURSE_ID, TA_SETTINGS_KEY)).resolves.toBe(false);
   });
 
   it('denies when user or course is missing', async () => {
-    await expect(hasTaPermission(null, COURSE_ID, 'users')).resolves.toBe(false);
-    await expect(hasTaPermission(taUser, null, 'users')).resolves.toBe(false);
-  });
-});
-
-describe('assertTaPermission', () => {
-  function mockRes() {
-    return {
-      status: jest.fn().mockReturnThis(),
-      json: jest.fn(),
-    };
-  }
-
-  it('returns true and sends nothing when allowed', async () => {
-    getUserCourseMembership.mockResolvedValue({ courseRole: 'ta' });
-    const res = mockRes();
-    await expect(
-      assertTaPermission({ user: taUser }, res, COURSE_ID, TA_PERMISSION_KEYS.DASHBOARD)
-    ).resolves.toBe(true);
-    expect(res.status).not.toHaveBeenCalled();
-  });
-
-  it('sends a 403 and returns false when denied', async () => {
-    getUserCourseMembership.mockResolvedValue({
-      courseRole: 'ta',
-      taPermissions: { users: false },
-    });
-    const res = mockRes();
-    await expect(
-      assertTaPermission({ user: taUser }, res, COURSE_ID, TA_PERMISSION_KEYS.USERS)
-    ).resolves.toBe(false);
-    expect(res.status).toHaveBeenCalledWith(403);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ success: false })
-    );
+    await expect(hasCoursePermission(null, COURSE_ID, 'users')).resolves.toBe(false);
+    await expect(hasCoursePermission(taUser, null, 'users')).resolves.toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 // Grade CSV download for one section (issue #126). Instructors and app
-// administrators only: the routes require the faculty role, so TAs (staff) and
-// students are refused before these handlers run. Within a course, the owner
+// administrators only: the routes require the gradeExport permission, so TAs,
+// staff and students are refused before these handlers run. Within a course, the owner
 // and administrators may export any section and other instructors only the
 // sections they own, the same scoping as Quiz Scores.
 

@@ -1,8 +1,7 @@
 const { uploadImage, getImageStream, deleteImage, isImageInUse } = require("../services/image");
 const { isUserInCourse } = require("../services/user-course");
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require("../utils/co-instructor-permissions");
-const { assertTaPermission, TA_PERMISSION_KEYS } = require("../utils/ta-permissions");
 const { ALLOWED_IMAGE_MIME_TYPES, sniffImageType } = require("../utils/image-sniff");
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 const uploadImageHandler = async (req, res) => {
     try {
@@ -27,8 +26,7 @@ const uploadImageHandler = async (req, res) => {
         if (!(await isUserInCourse(userId, courseId))) {
             return res.status(403).json({ error: "User is not in course" });
         }
-        if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_BANK))) return;
-        if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_BANK))) return;
+        if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
 
         const image = await uploadImage(file.buffer, {
             filename: file.originalname,

@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 jest.mock('../../src/services/question', () => ({
   saveQuestion: jest.fn(),
   updateQuestion: jest.fn(),
@@ -10,13 +13,7 @@ jest.mock('../../src/services/question', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   hasStaffAccessInCourse: jest.fn(),
 }));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
-  PERMISSION_KEYS: { QUESTION_BANK: 'questionBank', QUESTION_GENERATION: 'questionGeneration' },
-}));
 jest.mock('../../src/utils/ta-permissions', () => ({
-  assertTaPermission: jest.fn().mockResolvedValue(true),
-  TA_PERMISSION_KEYS: { QUESTION_BANK: 'questionBank', QUESTION_GENERATION: 'questionGeneration' },
 }));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn().mockResolvedValue(true),
@@ -24,7 +21,6 @@ jest.mock('../../src/utils/auth', () => ({
 
 const questionService = require('../../src/services/question');
 const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
-const { assertCoInstructorPermission } = require('../../src/utils/co-instructor-permissions');
 const {
   deleteQuestionHandler,
   updateQuestionHandler,
@@ -49,18 +45,20 @@ describe('DELETE /api/question/:questionId', () => {
   it('returns 404 for a question that no longer exists, before the access check', async () => {
     questionService.getQuestionCourseId.mockResolvedValue(undefined);
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await deleteQuestionHandler({ params: { questionId: 'gone' }, user: { id: 'prof' } }, res);
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(coursePermissions.checks()).toEqual([]);
     expect(questionService.deleteQuestion).not.toHaveBeenCalled();
   });
 
   it('still returns 403 for an existing question in a course the user is not in', async () => {
     questionService.getQuestionCourseId.mockResolvedValue('course-1');
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await deleteQuestionHandler({ params: { questionId: 'q1' }, user: { id: 'prof' } }, res);
@@ -80,6 +78,7 @@ describe('PUT /api/question/:questionId', () => {
   it('returns 404 for a question that no longer exists, before the access check', async () => {
     questionService.getQuestionCourseId.mockResolvedValue(undefined);
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await updateQuestionHandler(
@@ -88,7 +87,7 @@ describe('PUT /api/question/:questionId', () => {
     );
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(hasStaffAccessInCourse).not.toHaveBeenCalled();
+    expect(coursePermissions.checks()).toEqual([]);
     expect(questionService.updateQuestion).not.toHaveBeenCalled();
   });
 
@@ -127,16 +126,12 @@ describe('POST /api/question/existing', () => {
 
     expect(questionService.findExistingQuestionIds).toHaveBeenCalledWith('course-1', ['q1', 'q2']);
     expect(res.json).toHaveBeenCalledWith({ success: true, existingIds: ['q1'] });
-    expect(assertCoInstructorPermission).toHaveBeenCalledWith(
-      expect.anything(),
-      res,
-      'course-1',
-      'questionGeneration'
-    );
+    expect(coursePermissions.checks()).toContainEqual({ courseId: 'course-1', key: 'questionGeneration' });
   });
 
   it('returns 403 outside the course', async () => {
     hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     const res = makeRes();
 
     await existingQuestionsHandler(

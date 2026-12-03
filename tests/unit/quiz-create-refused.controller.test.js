@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // A quiz import must say how many questions were refused (a multiple-answer
 // question with no valid correct option, say), and why, while still importing
 // the valid ones. Refusals are expected for a bad file, not server errors.
@@ -13,10 +15,6 @@ jest.mock('../../src/utils/auth', () => ({
 jest.mock('../../src/utils/course-access', () => ({
   ...jest.requireActual('../../src/utils/course-access'),
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  ...jest.requireActual('../../src/utils/co-instructor-permissions'),
-  assertCoInstructorPermission: jest.fn().mockResolvedValue(true),
 }));
 
 const { ObjectId } = require('mongodb');

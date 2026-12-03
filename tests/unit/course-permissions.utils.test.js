@@ -12,7 +12,6 @@ const {
   resolvePermission,
   assertCoursePermission,
 } = require('../../src/utils/course-permissions');
-const { PERMISSION_KEYS: CO_KEYS } = require('../../src/utils/co-instructor-permissions');
 const { ALL_TA_PERMISSION_KEYS } = require('../../src/utils/ta-permissions');
 
 describe('permission catalog', () => {
@@ -28,8 +27,8 @@ describe('permission catalog', () => {
     }
   });
 
-  it('holds every key the older helpers check', () => {
-    for (const key of [...Object.values(CO_KEYS), ...ALL_TA_PERMISSION_KEYS]) {
+  it('holds every key a TA map can store', () => {
+    for (const key of ALL_TA_PERMISSION_KEYS) {
       expect(PERMISSION_KEYS).toContain(key);
     }
   });

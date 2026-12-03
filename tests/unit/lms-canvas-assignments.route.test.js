@@ -1,3 +1,5 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
 // Canvas assignments for scheduled quizzes (issue #125):
 //   GET  /courses/:courseId/quizzes/:quizId/assignments
 //   POST /courses/:courseId/quizzes/:quizId/assignments            { courseSectionIds }

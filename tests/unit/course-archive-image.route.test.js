@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Images are the one course asset that does not live in a grasp_* collection:
 // they sit in GridFS with their course on the file metadata. That made them
 // easy to miss when archiving was gated, and a miss matters — a student
@@ -11,9 +14,6 @@ jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn(),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  isCourseManager: jest.fn(),
-}));
 
 jest.mock('../../src/services/image', () => ({
   getImageCourseId: jest.fn(),
@@ -33,7 +33,6 @@ jest.mock('../../src/middleware/auth', () => ({
 }));
 
 const { getCourseById } = require('../../src/services/course');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const imageService = require('../../src/services/image');
 const imageRouter = require('../../src/routes/image');
 
@@ -54,7 +53,6 @@ function buildApp(user = { _id: 'student-1' }) {
 describe('image routes on an archived course', () => {
   beforeEach(() => {
     getCourseById.mockReset();
-    isCourseManager.mockReset().mockResolvedValue(false);
     imageService.getImageCourseId.mockReset().mockResolvedValue(COURSE_ID);
   });
 
@@ -78,7 +76,7 @@ describe('image routes on an archived course', () => {
 
   it('lets the owner read an archived image but not delete it', async () => {
     getCourseById.mockResolvedValue({ _id: COURSE_ID, archived: true });
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
 
     const read = await request(buildApp({ _id: 'owner-1' })).get(
       `/api/image/${FILE_ID}`

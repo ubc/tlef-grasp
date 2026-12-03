@@ -22,12 +22,11 @@ const { resolveQuestionType } = require('../utils/question-type');
 const { isUserInCourse } = require('../services/user-course');
 const { isAppAdministrator } = require('../utils/auth');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require('../utils/ta-permissions');
 const quizSessionService = require('../services/quiz-session');
 const { resolveStudentQuizAccess } = require('../services/student-quiz-access');
 const studentQuizDelivery = require('../services/student-quiz-delivery');
 const { withoutImportFields, withoutQuizImportFields } = require('../utils/import-provenance');
+const { assertCoursePermission } = require('../utils/course-permissions');
 
 function isBooleanIfPresent(value) {
   return value === undefined || typeof value === "boolean";
@@ -127,10 +126,7 @@ const getMyQuestionFlagsHandler = async (req, res) => {
 const getCourseQuestionFlagsHandler = async (req, res) => {
   try {
     const { courseId } = req.params;
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_FLAGS))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionFlags'))) return;
     const flags = await questionFlagService.getCourseFlags(courseId);
     res.json({ success: true, flags });
   } catch (error) {
@@ -148,10 +144,7 @@ const updateQuestionFlagStatusHandler = async (req, res) => {
     }
     const flag = await questionFlagService.getFlagById(flagId);
     if (!flag) return res.status(404).json({ success: false, error: "Flag not found" });
-    if (!(await hasStaffAccessInCourse(req.user, flag.courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, flag.courseId, TA_PERMISSION_KEYS.QUESTION_FLAGS))) return;
+    if (!(await assertCoursePermission(req, res, flag.courseId, 'questionFlags'))) return;
     const updatedFlag = await questionFlagService.updateFlagStatus(
       flagId,
       status,
@@ -192,10 +185,7 @@ const getQuizzesByCourseHandler = async (req, res) => {
 const getQuizzesByCourseWithQuestionsHandler = async (req, res) => {
   try {
     const { courseId } = req.params;
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUIZZES))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'quizzes'))) return;
     const quizzes = await quizService.getQuizzesByCourseWithQuestions(courseId);
     res.json({ success: true, quizzes });
   } catch (error) {
@@ -458,10 +448,7 @@ const createQuizHandler = async (req, res) => {
       });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'createQuiz'))) return;
 
     const finalQuestionIds = [];
 
@@ -581,10 +568,7 @@ const updateQuizHandler = async (req, res) => {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, existingQuiz.courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, existingQuiz.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
+    if (!(await assertCoursePermission(req, res, existingQuiz.courseId, 'createQuiz'))) return;
 
     const result = await quizService.updateQuiz(quizId, {
       name,
@@ -617,10 +601,7 @@ const deleteQuizHandler = async (req, res) => {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, quizToDelete.courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, quizToDelete.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
+    if (!(await assertCoursePermission(req, res, quizToDelete.courseId, 'createQuiz'))) return;
 
     const result = await quizService.deleteQuiz(quizId);
     
@@ -656,10 +637,7 @@ const addQuizQuestionsHandler = async (req, res) => {
       return res.status(400).json({ success: false, error: "Course ID is required" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'createQuiz'))) return;
 
     const savedQuestionIds = [];
     // Questions refused because they could never be graded, and the first
@@ -729,10 +707,7 @@ const addExistingQuizQuestionsHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, quiz.courseId, PERMISSION_KEYS.CREATE_QUIZ))) return;
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'createQuiz'))) return;
 
     const result = await quizService.addExistingQuestionsToQuiz(
       quizId,
@@ -1313,10 +1288,7 @@ const getQuizScoresHandler = async (req, res) => {
     const quiz = await quizService.getQuizById(quizId);
     if (!quiz) return res.status(404).json({ success: false, error: "Quiz not found" });
 
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, quiz.courseId, TA_PERMISSION_KEYS.QUIZ_SCORES))) return;
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'quizScores'))) return;
 
     let scores = await quizService.getQuizScores(quizId);
     if (!scores) {
@@ -1350,10 +1322,7 @@ const getStudentQuizAttemptHandler = async (req, res) => {
     const quiz = await quizService.getQuizById(quizId);
     if (!quiz) return res.status(404).json({ success: false, error: "Quiz not found" });
 
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, quiz.courseId, TA_PERMISSION_KEYS.QUIZ_SCORES))) return;
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'quizScores'))) return;
     // Same section scoping the scores table applies to its rows. Without it an
     // instructor could read the answers of a student in a colleague's section by
     // requesting them directly, even though that row is hidden from their table.
@@ -1404,10 +1373,7 @@ const gradeAttemptHandler = async (req, res) => {
     const quiz = await quizService.getQuizById(quizId);
     if (!quiz) return res.status(404).json({ success: false, error: "Quiz not found" });
 
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "Staff access is not granted in this course" });
-    }
-    if (!(await assertTaPermission(req, res, quiz.courseId, TA_PERMISSION_KEYS.QUIZ_SCORES))) return;
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'gradeAttempts'))) return;
     if (!(await canViewStudentInCourse(req.user, quiz.courseId, userId))) {
       return res.status(403).json({
         success: false,
@@ -1487,9 +1453,7 @@ const getQuizSchedulesHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'shiftDeadlines'))) return;
     const schedules = await quizScheduleService.getSchedulesForQuiz(quizId);
     res.json({ success: true, schedules });
   } catch (error) {
@@ -1514,9 +1478,7 @@ const updateQuizSchedulesHandler = async (req, res) => {
     if (!quiz) {
       return res.status(404).json({ success: false, error: "Quiz not found" });
     }
-    if (!(await hasStaffAccessInCourse(req.user, quiz.courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, quiz.courseId, 'shiftDeadlines'))) return;
 
     for (const row of schedules) {
       if (row && row.releaseDate && row.expireDate && new Date(row.expireDate) <= new Date(row.releaseDate)) {
@@ -1625,9 +1587,7 @@ const shiftQuizSchedulesHandler = async (req, res) => {
     }
 
     const userId = req.user._id || req.user.id;
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ success: false, error: "You are not a member of this course" });
-    }
+    if (!(await assertCoursePermission(req, res, courseId, 'shiftDeadlines'))) return;
 
     const courseQuizIds = new Set(
       (await quizService.getQuizzesByCourse(courseId)).map((q) => q._id.toString())

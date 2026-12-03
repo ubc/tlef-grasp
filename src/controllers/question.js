@@ -2,9 +2,6 @@ const archiver = require('archiver');
 const { saveQuestion, updateQuestion, deleteQuestion, getQuestions } = require('../services/question');
 const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getQuestionCourseId, getQuestion, findExistingQuestionIds } = require('../services/question');
-const { isFaculty } = require('../utils/auth');
-const { assertCoInstructorPermission, PERMISSION_KEYS } = require('../utils/co-instructor-permissions');
-const { assertTaPermission, TA_PERMISSION_KEYS } = require("../utils/ta-permissions");
 const quizService = require('../services/quiz');
 const { downloadImageBuffer } = require('../services/image');
 const { ObjectId } = require('mongodb');
@@ -29,6 +26,7 @@ const { filterH5PExportableQuestions, buildH5PPackage, labelText } = require('..
 const { toCanvasCalculation } = require('../utils/canvas-calculation-export');
 const { guardFormula } = require('../utils/csv');
 const databaseService = require('../services/database');
+const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
 
 // --- Objective enrichment for export ----------------------------------------
 
@@ -357,11 +355,7 @@ const saveQuestionHandler = async (req, res) => {
       return res.status(400).json({ error: "Course ID is required" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     // Normalize to array
     const questionsArray = Array.isArray(questions) ? questions : (questions ? [questions] : []);
@@ -373,7 +367,7 @@ const saveQuestionHandler = async (req, res) => {
     // Approving is faculty-only (see updateQuestionStatusHandler). Staff and
     // TAs may still save, but whatever status they send, a question they
     // create lands in the bank as a Draft for an instructor to approve.
-    const canApprove = await isFaculty(req.user);
+    const canApprove = await canInCourse(req, courseId, 'approveQuestions');
 
     // Import sets dedupe: reject questions that already exist in the course
     // rather than creating duplicates.
@@ -471,11 +465,7 @@ const existingQuestionsHandler = async (req, res) => {
       return res.status(400).json({ error: "questionIds must be an array" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_GENERATION))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_GENERATION))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionGeneration'))) return;
 
     const existingIds = await findExistingQuestionIds(courseId, questionIds);
     res.json({ success: true, existingIds });
@@ -499,11 +489,7 @@ const updateQuestionHandler = async (req, res) => {
       return res.status(404).json({ error: "Question not found" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_BANK))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_BANK))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
 
     if (!updateData) {
       return res.status(400).json({ error: "No update data provided" });
@@ -515,8 +501,8 @@ const updateQuestionHandler = async (req, res) => {
       return res.status(404).json({ error: "Question not found" });
     }
 
-    // Check if question is approved - non-faculty cannot edit approved questions
-    if (!(await isFaculty(req.user))) {
+    // Without approveQuestions, approved questions are read-only here
+    if (!(await canInCourse(req, courseId, 'approveQuestions'))) {
       const questionStatus = question.status || "Draft";
       if (questionStatus.toLowerCase() === "approved") {
         return res.status(403).json({ 
@@ -569,14 +555,9 @@ const updateQuestionStatusHandler = async (req, res) => {
 
     const courseId = await getQuestionCourseId(questionId);
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_BANK))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_BANK))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
 
-    // Staff cannot approve/unapprove questions
-    if (!(await isFaculty(req.user))) {
+    if (!(await canInCourse(req, courseId, 'approveQuestions'))) {
       return res.status(403).json({ 
         error: "Only faculty can approve or unapprove questions" 
       });
@@ -625,14 +606,9 @@ const deleteQuestionHandler = async (req, res) => {
       return res.status(404).json({ error: "Question not found" });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
-    if (!(await assertCoInstructorPermission(req, res, courseId, PERMISSION_KEYS.QUESTION_BANK))) return;
-    if (!(await assertTaPermission(req, res, courseId, TA_PERMISSION_KEYS.QUESTION_BANK))) return;
+    if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
 
-    // Only faculty can delete questions
-    if (!(await isFaculty(req.user))) {
+    if (!(await canInCourse(req, courseId, 'deleteQuestions'))) {
       return res.status(403).json({ 
         error: "Only faculty can delete questions" 
       });

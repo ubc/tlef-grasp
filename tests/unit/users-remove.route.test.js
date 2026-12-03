@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 
@@ -49,16 +52,12 @@ jest.mock('../../src/utils/auth', () => ({
   parseAffiliations: jest.fn(() => []),
 }));
 
-jest.mock('../../src/utils/co-instructor-permissions', () => ({
-  isCourseManager: jest.fn(),
-}));
 
 const userCourseService = require('../../src/services/user-course');
 const courseSectionService = require('../../src/services/course-section');
 const userService = require('../../src/services/user');
 const accessLog = require('../../src/services/course-access-log');
 const { isFaculty, parseAffiliations } = require('../../src/utils/auth');
-const { isCourseManager } = require('../../src/utils/co-instructor-permissions');
 const usersRouter = require('../../src/routes/users');
 
 const OWNER = { _id: 'owner-1', affiliation: ['faculty'] };
@@ -93,7 +92,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
   });
 
   it('lets the course owner remove another instructor', async () => {
-    isCourseManager.mockResolvedValue(true);
+    coursePermissions.setRole('owner');
     userService.getUserById.mockResolvedValue(TARGET_INSTRUCTOR);
 
     const response = await request(buildApp(OWNER)).delete(
@@ -108,7 +107,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
   });
 
   it('blocks a co-instructor from removing another instructor', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(TARGET_INSTRUCTOR);
 
     const response = await request(buildApp(CO_INSTRUCTOR)).delete(
@@ -123,7 +122,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
   });
 
   it('still lets a co-instructor remove a student', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(TARGET_STUDENT);
 
     const response = await request(buildApp(CO_INSTRUCTOR)).delete(
@@ -139,7 +138,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
 
   // Issue #115: a removal is a revocation and must leave evidence.
   it('records the removal, with the role the member held, in the access log', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(TARGET_STUDENT);
     userCourseService.getUserCourseMembership.mockResolvedValue({
       userId: 'student-1',
@@ -166,7 +165,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
       affiliation: ['student', 'staff'],
       staffViaTaPromotion: true,
     };
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(promotedTa);
     userCourseService.getUserCourseMembership.mockResolvedValue({
       userId: 'ta-1',
@@ -191,7 +190,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
   });
 
   it('keeps the promoted staff affiliation while the removed TA is still a TA elsewhere', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue({
       _id: 'ta-1',
       affiliation: ['student', 'staff'],
@@ -211,7 +210,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
   // the membership was gone. Removal soft-drops the rows, first, so a failure
   // leaves the user fully in the course and the removal retryable.
   it('soft-drops the removed student\'s section rows, as the remover, before deleting the membership', async () => {
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(TARGET_STUDENT);
     courseSectionService.dropUserCourseSections.mockResolvedValue(2);
 
@@ -231,7 +230,7 @@ describe('DELETE /api/users/course/:courseId/remove/:userId', () => {
 
   it('keeps the membership when the section rows could not be dropped', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    isCourseManager.mockResolvedValue(false);
+    coursePermissions.setRole('instructor');
     userService.getUserById.mockResolvedValue(TARGET_STUDENT);
     courseSectionService.dropUserCourseSections.mockRejectedValue(new Error('db down'));
 

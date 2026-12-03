@@ -43,10 +43,6 @@ jest.mock("../../src/services/quiz", () => ({}));
 jest.mock("../../src/utils/auth", () => ({
   isFaculty: jest.fn(),
 }));
-jest.mock("../../src/utils/co-instructor-permissions", () => ({
-  assertCoInstructorPermission: jest.fn(),
-  PERMISSION_KEYS: { QUESTION_BANK: "questionBank" },
-}));
 // Exports are staff-only; these tests are about images.
 jest.mock("../../src/utils/course-access", () => ({
   hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
