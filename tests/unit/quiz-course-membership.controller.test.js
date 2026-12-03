@@ -59,7 +59,7 @@ describe.each([
     jest.clearAllMocks();
     isAppAdministrator.mockResolvedValue(false);
     getCourseById.mockResolvedValue({ _id: COURSE_ID, owner: 'someone-else' });
-    settingsService.getSettings.mockResolvedValue({ coInstructorPermissions: {} });
+    settingsService.getSettings.mockResolvedValue({ permissionDefaults: { instructor: {}, staff: {} } });
     quizService.getQuizById.mockResolvedValue({ _id: QUIZ_ID, courseId: COURSE_ID });
     quizService.updateQuiz.mockResolvedValue({ matchedCount: 1 });
     quizService.deleteQuiz.mockResolvedValue({ deletedCount: 1 });
@@ -97,7 +97,7 @@ describe.each([
 
   it('refuses a co-instructor without the create-quiz permission', async () => {
     getUserCourseMembership.mockResolvedValue({ courseRole: 'instructor' });
-    settingsService.getSettings.mockResolvedValue({ coInstructorPermissions: { createQuiz: false } });
+    settingsService.getSettings.mockResolvedValue({ permissionDefaults: { instructor: { createQuiz: false }, staff: { createQuiz: false } } });
     const res = mockRes();
 
     await call(res);

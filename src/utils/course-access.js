@@ -1,41 +1,18 @@
 /**
- * Course-scoped staff/TA access resolution.
+ * The role someone is shown as in one course: 'faculty', 'ta', 'staff' or
+ * 'student'. For rosters, grade exports and analytics; what anyone may do is
+ * decided in utils/course-permissions.js.
  *
- * GRASP's global roles come from the affiliation array (faculty > staff >
- * student). A TA is a student who was promoted by an instructor: they keep
- * the 'student' affiliation, gain 'staff' (so the staff-tier route mounts in
- * server.js admit them), and their course membership document records
- * courseRole: 'ta'. The staffViaTaPromotion flag on the user document marks
- * that the staff affiliation was granted by a promotion rather than by SAML.
- *
- * Staff-level access is course-scoped: a promoted TA only acts as staff in
- * courses where their membership says 'ta'. In every other course they are a
- * regular student. Genuine SAML staff keep staff access in any course they
- * belong to, as before. Faculty, too, act only in courses they are members
- * of; app administrators are the one exception and reach every course. Role
- * changes are written to the database and apply on
- * the affected user's next request: the session holds only the user's id, and
- * req.user is loaded fresh each time (middleware/session-user.js).
+ * A TA is a student who was promoted by an instructor: they keep the
+ * 'student' affiliation, gain 'staff' (so the staff-tier route mounts in
+ * server.js admit them), and their course membership records courseRole 'ta'.
+ * The staffViaTaPromotion flag on the user document marks that the staff
+ * affiliation came from a promotion rather than from SAML; such a user is a
+ * student in every course where they are not a TA.
  */
 
 const { parseAffiliations } = require('./auth');
-const { TA_COURSE_ROLE, getCourseStaffRole } = require('./course-permissions');
-
-/**
- * Whether the user may exercise staff-level powers (upload materials,
- * generate objectives/questions, edit drafts) inside a specific course.
- * App administrators always may. Everyone else must be a member of the course:
- * faculty members may, staff-affiliated members may, and promoted TAs
- * additionally need the 'ta' course role on that membership. The rules live
- * in getCourseStaffRole (utils/course-permissions.js).
- * @param {Object} user - Authenticated user (req.user)
- * @param {string|ObjectId} courseId - Course the action targets
- * @returns {Promise<boolean>}
- */
-async function hasStaffAccessInCourse(user, courseId) {
-  const { role } = await getCourseStaffRole(user, courseId);
-  return role !== null;
-}
+const { TA_COURSE_ROLE } = require('./course-permissions');
 
 /**
  * Resolve the role a user effectively holds within one course, for display
@@ -59,6 +36,5 @@ function resolveCourseRole(user, membership, userIsFaculty) {
 
 module.exports = {
   TA_COURSE_ROLE,
-  hasStaffAccessInCourse,
   resolveCourseRole,
 };

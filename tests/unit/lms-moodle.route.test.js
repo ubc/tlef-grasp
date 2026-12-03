@@ -1,9 +1,8 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
-
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 
 jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
@@ -18,7 +17,6 @@ jest.mock('../../src/services/lms-section-link', () => ({
   setMoodleSectionLink: jest.fn(),
 }));
 
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
 const { getSectionsOwnedByUser } = require('../../src/services/course-section');
 const lmsSectionLinkService = require('../../src/services/lms-section-link');
@@ -75,7 +73,7 @@ const sectionBase = '/api/lms/moodle/courses/local-1/sections/101';
 describe('Moodle LMS section routes', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     isAppAdministrator.mockResolvedValue(false);
     getSectionsOwnedByUser.mockResolvedValue([{ sectionId: '101' }]);
   });

@@ -25,7 +25,7 @@ const {
   DROPPED_REASONS,
 } = require('../services/course-section');
 const { isFaculty } = require('../utils/auth');
-const { TA_COURSE_ROLE, hasStaffAccessInCourse, resolveCourseRole } = require('../utils/course-access');
+const { TA_COURSE_ROLE, resolveCourseRole } = require('../utils/course-access');
 const { getCourseById } = require('../services/course');
 const settingsService = require('../services/settings');
 const {

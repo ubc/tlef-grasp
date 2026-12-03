@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const materialController = require('../controllers/material');
+const { requireRole } = require("../middleware/auth");
+const { ROLES } = require("../utils/auth");
 const multer = require("multer");
 const {
   requireActiveCourse,
@@ -39,7 +41,16 @@ router.post("/update", largeJson, materialGate, materialController.updateMateria
 
 router.post("/refetch", largeJson, materialGate, materialController.refetchMaterialHandler);
 
-router.post("/fetch-url-content", express.json(), materialController.fetchUrlContentHandler);
+// Fetches a page for the add-material form before any course is involved, so
+// there is no course permission to check: it is for faculty and staff, the
+// people who add materials anywhere. Stated here rather than left to the
+// /api/material mount, so no route relies on that mount alone.
+router.post(
+	"/fetch-url-content",
+	requireRole(ROLES.STAFF),
+	express.json(),
+	materialController.fetchUrlContentHandler
+);
 
 router.get("/:sourceId/outline", materialSourceGate, materialController.getMaterialOutlineHandler);
 

@@ -10,15 +10,11 @@ jest.mock('../../src/services/question', () => ({
   getQuestion: jest.fn(),
   findExistingQuestionIds: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn().mockResolvedValue(true),
 }));
 
 const questionService = require('../../src/services/question');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const {
   deleteQuestionHandler,
   updateQuestionHandler,
@@ -42,7 +38,6 @@ describe('DELETE /api/question/:questionId', () => {
   // that used to surface as a 403 "User is not in course".
   it('returns 404 for a question that no longer exists, before the access check', async () => {
     questionService.getQuestionCourseId.mockResolvedValue(undefined);
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -55,7 +50,6 @@ describe('DELETE /api/question/:questionId', () => {
 
   it('still returns 403 for an existing question in a course the user is not in', async () => {
     questionService.getQuestionCourseId.mockResolvedValue('course-1');
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -75,7 +69,6 @@ describe('PUT /api/question/:questionId', () => {
   // copy was deleted, which it recognises by this 404.
   it('returns 404 for a question that no longer exists, before the access check', async () => {
     questionService.getQuestionCourseId.mockResolvedValue(undefined);
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -92,7 +85,6 @@ describe('PUT /api/question/:questionId', () => {
   it('returns 400 when the objective being attached is not in the course', async () => {
     questionService.getQuestionCourseId.mockResolvedValue('course-1');
     questionService.getQuestion.mockResolvedValue({ status: 'Draft' });
-    hasStaffAccessInCourse.mockResolvedValue(true);
     questionService.updateQuestion.mockRejectedValue(
       Object.assign(new Error('bad objective'), { code: 'INVALID_OBJECTIVE' })
     );
@@ -113,7 +105,6 @@ describe('POST /api/question/existing', () => {
   });
 
   it('returns the ids that still exist, checked with the wizard permission', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     questionService.findExistingQuestionIds.mockResolvedValue(['q1']);
     const res = makeRes();
 
@@ -128,7 +119,6 @@ describe('POST /api/question/existing', () => {
   });
 
   it('returns 403 outside the course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 

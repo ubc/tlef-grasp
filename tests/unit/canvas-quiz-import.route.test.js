@@ -204,7 +204,7 @@ describe('who may import', () => {
     ['question generation', 'questionGeneration'],
     ['the question bank', 'questionBank'],
   ])('refuses a co-instructor the owner has denied %s', async (_label, key) => {
-    getSettings.mockResolvedValue({ coInstructorPermissions: { [key]: false } });
+    getSettings.mockResolvedValue({ permissionDefaults: { instructor: { [key]: false }, staff: { [key]: false } } });
 
     const response = await post('/commit', CO_INSTRUCTOR)
       .field('courseId', COURSE_ID)
@@ -264,8 +264,8 @@ describe('POST /preview', () => {
     ['a faculty co-instructor without quiz creation', CO_INSTRUCTOR, { createQuiz: false }, { canApprove: true, canCreateQuizzes: false }],
     ['a TA', TA, {}, { canApprove: false, canCreateQuizzes: false }],
     ['staff', STAFF, {}, { canApprove: false, canCreateQuizzes: false }],
-  ])('returns the preview with what %s may do', async (_label, user, coInstructorPermissions, permissions) => {
-    getSettings.mockResolvedValue({ coInstructorPermissions });
+  ])('returns the preview with what %s may do', async (_label, user, instructorDefaults, permissions) => {
+    getSettings.mockResolvedValue({ permissionDefaults: { instructor: instructorDefaults } });
     importService.previewCanvasImport.mockResolvedValueOnce(PREVIEW);
 
     const response = await post('/preview', user).field('courseId', COURSE_ID).attach('file', ZIP_BYTES, 'export.zip');

@@ -4,7 +4,7 @@
 //
 // Phase 1 (PR #240) wrote this table by replaying what every route and
 // handler checked before the resolver existed (the route's requireRole, then
-// hasStaffAccessInCourse, then the co-instructor and TA maps) and showed the
+// the staff-role check, then the co-instructor and TA maps) and showed the
 // resolver agreed cell for cell. The one intended difference: TAs are no
 // longer restricted by the co-instructor map. Phase 2 moved every handler onto
 // the resolver, so the table is now checked against it alone.
@@ -21,8 +21,16 @@ const { getUserCourseMembership } = require('../../src/services/user-course');
 const { getUserById } = require('../../src/services/user');
 const { getCourseById } = require('../../src/services/course');
 const settingsService = require('../../src/services/settings');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
-const { PERMISSION_KEYS, hasCoursePermission, getCoursePermissions } = require('../../src/utils/course-permissions');
+const {
+  PERMISSION_KEYS,
+  hasCoursePermission,
+  getCoursePermissions,
+  getCourseStaffRole,
+} = require('../../src/utils/course-permissions');
+
+// Whether the person holds any staff role in the course.
+const hasStaffAccessInCourse = async (user, courseId) =>
+  (await getCourseStaffRole(user, courseId)).role !== null;
 
 const COURSE_ID = 'course-1';
 
@@ -60,7 +68,9 @@ beforeEach(() => {
   coInstructorPermissions = {};
   taPermissions = undefined;
   getCourseById.mockImplementation(async () => ({ _id: COURSE_ID, owner: 'owner-1' }));
-  settingsService.getSettings.mockImplementation(async () => ({ coInstructorPermissions }));
+  settingsService.getSettings.mockImplementation(async () => ({
+    permissionDefaults: { instructor: coInstructorPermissions, staff: coInstructorPermissions },
+  }));
   getUserCourseMembership.mockImplementation(async (userId) => {
     const m = memberships[String(userId)];
     if (!m) return null;

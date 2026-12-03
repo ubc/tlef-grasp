@@ -26,9 +26,6 @@ jest.mock("../../src/utils/auth", () => ({
 // Instructors and staff read the course"s permission defaults from settings.
 jest.mock("../../src/services/settings", () => ({ getSettings: jest.fn().mockResolvedValue({}) }));
 
-jest.mock("../../src/utils/course-access", () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock("../../src/middleware/auth", () => ({
   requireRole: () => (_req, _res, next) => next(),
 }));
@@ -37,7 +34,6 @@ jest.mock("../../src/services/answer-grading", () => ({}));
 const quizService = require("../../src/services/quiz");
 const flagService = require("../../src/services/quiz-question-flag");
 const { isFaculty, isAppAdministrator, isStudent } = require("../../src/utils/auth");
-const { hasStaffAccessInCourse } = require("../../src/utils/course-access");
 const { isUserInCourse, getUserCourseMembership } = require("../../src/services/user-course");
 const quizRouter = require("../../src/routes/quiz");
 
@@ -62,7 +58,6 @@ describe("quiz question flag routes", () => {
     jest.clearAllMocks();
     isStudent.mockResolvedValue(true);
     isFaculty.mockResolvedValue(false);
-    hasStaffAccessInCourse.mockResolvedValue(false);
     isUserInCourse.mockResolvedValue(true);
     isAppAdministrator.mockResolvedValue(false);
     // Everyone here is a member of the course, none of them a TA.
@@ -111,7 +106,6 @@ describe("quiz question flag routes", () => {
   it("lets an instructor retrieve and update course reports", async () => {
     isStudent.mockResolvedValue(false);
     isFaculty.mockResolvedValue(true);
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const flags = [{ _id: "flag-1", status: "pending", questionText: "Question text" }];
     flagService.getCourseFlags.mockResolvedValue(flags);
     flagService.getFlagById.mockResolvedValue({ _id: "flag-1", courseId: COURSE_ID });
@@ -135,7 +129,6 @@ describe("quiz question flag routes", () => {
 
   it("blocks a promoted TA from reading reports in a different course", async () => {
     isStudent.mockResolvedValue(false);
-    hasStaffAccessInCourse.mockResolvedValue(false);
 
     const response = await request(buildApp({ _id: "ta-1" }))
       .get(`/api/quiz/flags/course/${COURSE_ID}`);

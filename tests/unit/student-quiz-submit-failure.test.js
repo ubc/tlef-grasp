@@ -27,7 +27,6 @@ jest.mock('../../src/services/quiz-schedule', () => ({
   getSchedulesForQuiz: jest.fn(),
   resolveWindow: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({ hasStaffAccessInCourse: jest.fn() }));
 jest.mock('../../src/services/achievement', () => ({ awardQuizAchievements: jest.fn() }));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
@@ -43,7 +42,6 @@ const quizScheduleService = require('../../src/services/quiz-schedule');
 const achievementService = require('../../src/services/achievement');
 const databaseService = require('../../src/services/database');
 const quizSessionService = require('../../src/services/quiz-session');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const studentRouter = require('../../src/routes/student');
 
 const USER_ID = new ObjectId().toString();
@@ -74,7 +72,6 @@ beforeAll(() => {
 afterAll(() => jest.restoreAllMocks());
 
 beforeEach(() => {
-  hasStaffAccessInCourse.mockResolvedValue(false);
   quizService.getQuizById.mockResolvedValue({
     _id: new ObjectId(QUIZ_ID),
     name: 'Midterm Review',

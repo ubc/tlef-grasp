@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 const { ObjectId } = require('mongodb');
@@ -34,14 +37,9 @@ jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn(),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 const quizService = require('../../src/services/quiz');
 const scheduleService = require('../../src/services/quiz-schedule');
 const quizSessionService = require('../../src/services/quiz-session');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const quizRouter = require('../../src/routes/quiz');
 
 const SECTION_ID = new ObjectId();
@@ -81,7 +79,7 @@ function scheduleQuizzes(windows) {
 describe('GET /api/quiz/course/:courseId/student-overview', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     scheduleService.getStudentSectionObjectIds.mockResolvedValue([SECTION_ID]);
     quizService.getApprovedQuestionCountsForQuizzes.mockResolvedValue(new Map());
   });

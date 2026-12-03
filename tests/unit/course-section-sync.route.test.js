@@ -51,11 +51,6 @@ jest.mock('../../src/services/ubcApiService', () => ({
   getCourseSectionsByIds: jest.fn(),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  ...jest.requireActual('../../src/utils/course-access'),
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn(),
@@ -68,7 +63,6 @@ const courseSectionService = require('../../src/services/course-section');
 const userCourseService = require('../../src/services/user-course');
 const userService = require('../../src/services/user');
 const ubcApiService = require('../../src/services/ubcApiService');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isFaculty, isAppAdministrator } = require('../../src/utils/auth');
 const { buildCourseCode } = require('../../src/utils/slug');
 const coursesRouter = require('../../src/routes/courses');
@@ -128,7 +122,6 @@ beforeEach(() => {
     owner: OWNER_ID,
     courseCode: buildCourseCode('Cell Biology', undefined),
   });
-  hasStaffAccessInCourse.mockResolvedValue(true);
   isFaculty.mockResolvedValue(true);
   isAppAdministrator.mockResolvedValue(false);
   userCourseService.isUserInCourse.mockImplementation(async (userId) => userId === OWNER_ID);
@@ -166,7 +159,6 @@ describe('POST /api/courses/:courseId/sections/:sectionId/sync-students', () => 
   });
 
   it('403s a user without staff access in the course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
 
     const response = await request(buildApp({ _id: 'student-9' })).post(SYNC_URL).send({});
 

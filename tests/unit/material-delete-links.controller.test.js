@@ -28,9 +28,6 @@ jest.mock('../../src/utils/safe-fetch-url', () => ({
   fetchReadableText: jest.fn(),
   BlockedUrlError: class BlockedUrlError extends Error {},
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/services/course', () => ({ getCourseById: jest.fn() }));
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 jest.mock('../../src/utils/parse-in-worker', () => ({ parseInWorker: jest.fn() }));
@@ -38,7 +35,6 @@ jest.mock('../../src/utils/parse-in-worker', () => ({ parseInWorker: jest.fn() }
 const materialService = require('../../src/services/material');
 const objectiveMaterialService = require('../../src/services/objective-material');
 const ragService = require('../../src/services/rag');
-const courseAccess = require('../../src/utils/course-access');
 const { deleteMaterialHandler } = require('../../src/controllers/material');
 
 const STORED = { _id: 'mongo-id-1', sourceId: 'source-1', courseId: 'course-1' };
@@ -63,7 +59,6 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  courseAccess.hasStaffAccessInCourse.mockResolvedValue(true);
   materialService.getMaterialBySourceId.mockResolvedValue({ ...STORED });
   materialService.deleteMaterial.mockResolvedValue(undefined);
   objectiveMaterialService.removeAllRelationsForMaterial.mockResolvedValue(2);
@@ -114,7 +109,6 @@ describe('deleteMaterialHandler', () => {
   });
 
   it('checks course access against the material’s own course', async () => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 

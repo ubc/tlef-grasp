@@ -1,5 +1,6 @@
 jest.mock('../../src/utils/course-permissions', () =>
   require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Canvas assignments for scheduled quizzes (issue #125):
 //   GET  /courses/:courseId/quizzes/:quizId/assignments
 //   POST /courses/:courseId/quizzes/:quizId/assignments            { courseSectionIds }
@@ -10,9 +11,6 @@ jest.mock('../../src/utils/course-permissions', () =>
 const express = require('express');
 const request = require('supertest');
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn(),
 }));
@@ -47,7 +45,6 @@ jest.mock('../../src/services/quiz-lms-assignment', () => ({
   markDeclined: jest.fn(),
 }));
 
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const { isAppAdministrator } = require('../../src/utils/auth');
 const { getCourseById } = require('../../src/services/course');
 const { getCourseSections, getSectionsOwnedByUser } = require('../../src/services/course-section');
@@ -153,7 +150,7 @@ describe('Canvas quiz assignment routes', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     isAppAdministrator.mockResolvedValue(false);
     getCourseById.mockResolvedValue({ _id: COURSE_ID, archived: false });
     getSectionsOwnedByUser.mockResolvedValue([linkedSection(), unlinkedSection]);
@@ -195,7 +192,7 @@ describe('Canvas quiz assignment routes', () => {
     };
 
     it.each(routes)('%s %s needs staff access in the course', async (method, path, body) => {
-      hasStaffAccessInCourse.mockResolvedValue(false);
+      coursePermissions.setRole(null);
       const response = await send(app, method, path, body);
       expect(response.status).toBe(403);
       expect(integration.canvasApi.post).not.toHaveBeenCalled();

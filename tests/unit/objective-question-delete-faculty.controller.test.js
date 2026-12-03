@@ -17,9 +17,6 @@ jest.mock('../../src/services/objective-material', () => ({
   updateObjectiveMaterialRelations: jest.fn(),
   getMaterialsForObjective: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/auth', () => ({
   isFaculty: jest.fn(),
 }));

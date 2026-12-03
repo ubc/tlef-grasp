@@ -10,7 +10,7 @@ const quizScheduleService = require('../services/quiz-schedule');
 const quizLmsAssignmentService = require('../services/quiz-lms-assignment');
 const { getSectionsOwnedByUser } = require('../services/course-section');
 const { isLinkAwaitingOwner } = require('../services/lms-section-link');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
+const { assertCoursePermission } = require('../utils/course-permissions');
 const { currentLmsInstance } = require('../lms/instance');
 const { canvasApiErrorResponse } = require('../lms/canvas-errors');
 const canvasAssignments = require('../lms/canvas-assignments');
@@ -65,10 +65,8 @@ function createCanvasAssignmentController(canvas) {
   async function loadQuizContext(req, res) {
     const { courseId, quizId } = req.params;
     const userId = req.user?._id || req.user?.id;
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      res.status(403).json({ success: false, error: 'Staff access is not granted in this course' });
-      return null;
-    }
+    // Canvas assignments follow the quiz schedule, so they need the same key.
+    if (!(await assertCoursePermission(req, res, courseId, 'shiftDeadlines'))) return null;
     const quiz = await quizService.getQuizById(quizId);
     if (!quiz || String(quiz.courseId) !== String(courseId)) {
       res.status(404).json({ success: false, error: 'Quiz not found' });

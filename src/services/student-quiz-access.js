@@ -1,6 +1,6 @@
 const quizScheduleService = require('./quiz-schedule');
 const quizSessionService = require('./quiz-session');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
+const { getCourseStaffRole } = require('../utils/course-permissions');
 
 // A student who started a quiz inside its window keeps access to their
 // in-progress attempt after the window closes or is shifted later: recorded
@@ -21,7 +21,7 @@ const resolveStudentQuizAccess = async (quiz, user) => {
 
   // Instructors aren't enrolled in a section. Promoted TAs only receive this
   // preview bypass in their TA course; elsewhere they follow student windows.
-  if (await hasStaffAccessInCourse(user, quiz.courseId)) {
+  if ((await getCourseStaffRole(user, quiz.courseId)).role !== null) {
     return { success: true, scheduledExpiresAt: null };
   }
 

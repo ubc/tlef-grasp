@@ -24,9 +24,6 @@ jest.mock('../../src/services/rag', () => ({
   getRagContentFromMaterials: jest.fn(),
   deleteDocumentFromRAG: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/services/llm', () => ({ isReady: jest.fn().mockReturnValue(true) }));
 jest.mock('../../src/services/settings', () => ({ getSettings: jest.fn().mockResolvedValue({}) }));
 jest.mock('../../src/services/question', () => ({
@@ -41,7 +38,6 @@ jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
 jest.mock('../../src/utils/structured-llm', () => ({ generateStructured: jest.fn() }));
 
 const ragService = require('../../src/services/rag');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const {
   addDocumentToRagHandler,
   searchRagHandler,
@@ -70,7 +66,6 @@ afterAll(() => jest.restoreAllMocks());
 
 describe('POST /api/rag-llm/add-document', () => {
   it('refuses a course the caller has no staff access in', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -86,7 +81,6 @@ describe('POST /api/rag-llm/add-document', () => {
   // The client nests the course inside metadata, so that shape has to be checked
   // too — reading only body.courseId would leave the real path unguarded.
   it('reads the course from metadata as well as the top level', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
 
     await addDocumentToRagHandler(
       { body: { content: 'ok', metadata: { courseId: 'my-course' } }, user },
@@ -98,7 +92,6 @@ describe('POST /api/rag-llm/add-document', () => {
   });
 
   it('400s when no course is named at all', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const res = makeRes();
 
     await addDocumentToRagHandler({ body: { content: 'x' }, user }, res);
@@ -108,7 +101,6 @@ describe('POST /api/rag-llm/add-document', () => {
   });
 
   it('allows a course the caller does have staff access in', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const res = makeRes();
 
     await addDocumentToRagHandler({ body: { content: 'ok', courseId: 'my-course' }, user }, res);
@@ -119,7 +111,6 @@ describe('POST /api/rag-llm/add-document', () => {
 
 describe('POST /api/rag-llm/search', () => {
   it('refuses a course the caller has no staff access in', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -130,7 +121,6 @@ describe('POST /api/rag-llm/search', () => {
   });
 
   it('400s when no course is named', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const res = makeRes();
 
     await searchRagHandler({ body: { query: 'x' }, user }, res);
@@ -151,7 +141,6 @@ describe('POST /api/rag-llm/generate-questions-with-rag', () => {
   };
 
   it('refuses a course the caller has no staff access in', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -164,7 +153,6 @@ describe('POST /api/rag-llm/generate-questions-with-rag', () => {
   // Regression note: the capability guards ran before this fix and let a
   // non-member straight through, which is why membership is checked first.
   it('checks membership even though the capability guards would pass', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -187,7 +175,6 @@ describe('POST /api/rag-llm/review-questions', () => {
   });
 
   it('400s when the questions name no course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const res = makeRes();
 
     await reviewQuestionsHandler({ body: { questions: [question({ courseId: undefined })] }, user }, res);
@@ -197,7 +184,6 @@ describe('POST /api/rag-llm/review-questions', () => {
   });
 
   it('refuses a course the caller has no staff access in', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
     const res = makeRes();
 
@@ -209,7 +195,6 @@ describe('POST /api/rag-llm/review-questions', () => {
   });
 
   it('400s when the questions span more than one course', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     const res = makeRes();
 
     await reviewQuestionsHandler(
@@ -222,7 +207,6 @@ describe('POST /api/rag-llm/review-questions', () => {
   });
 
   it('applies the TA question-generation permission', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
     coursePermissions.setRole('ta', { questionGeneration: false });
     const res = makeRes();
 
@@ -241,7 +225,6 @@ describe('DELETE /api/rag-llm/delete-document/:sourceId', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getMaterialCourseId.mockResolvedValue('my-course');
-    hasStaffAccessInCourse.mockResolvedValue(true);
   });
 
   it('applies the TA course-materials permission', async () => {

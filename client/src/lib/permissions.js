@@ -191,14 +191,8 @@ export const editableKeys = (role) =>
 export const catalogDefault = (role, key) =>
   isOpenToRole(role, key) && !(CATALOG[key].defaultOff || []).includes(role);
 
-// The course defaults as saved. Courses whose owner has not saved per-role
-// defaults keep the one map that used to apply to instructors and staff.
-const savedRoleDefaults = (settings, role) => {
-  const saved = settings?.permissionDefaults?.[role];
-  if (saved) return saved;
-  if (role === "instructor" || role === "staff") return settings?.coInstructorPermissions || {};
-  return {};
-};
+// The course defaults as saved.
+const savedRoleDefaults = (settings, role) => settings?.permissionDefaults?.[role] || {};
 
 // On/off for every key each role can be given, as the course defaults stand.
 export const roleDefaultsGrid = (settings) =>
@@ -221,7 +215,7 @@ export const roleDefaultsGrid = (settings) =>
 export const catalogDefaultsGrid = () => roleDefaultsGrid({ permissionDefaults: { instructor: {}, staff: {}, ta: {} } });
 
 // What Settings saves: for every role, only the keys set differently from the
-// catalogue. Every role is sent, so the old co-instructor map stops applying.
+// catalogue.
 export const toPermissionDefaults = (grid) =>
   Object.fromEntries(
     EDITABLE_ROLES.map(({ id }) => [

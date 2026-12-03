@@ -1,9 +1,13 @@
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getObjectiveCourseId, getParentObjectives, getDetailedObjectives, getGranularObjectives, createObjective, updateObjective, appendGranularObjectives, getObjectiveDeletionImpact, deleteObjective } = require('../services/objective');
 const { updateObjectiveMaterialRelations, getMaterialsForObjective, assertWithinMaterialCap } = require('../services/objective-material');
 const { isFaculty } = require('../utils/auth');
 const { isCanvasImportMaterial, findMaterialsOutsideCourse } = require('../services/material');
-const { assertCoursePermission, canInCourse } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertAnyCoursePermission,
+  assertCoursePermission,
+  canInCourse,
+} = require('../utils/course-permissions');
 
 // Answer for materialIds that are not all this course's materials. Sent before
 // any write, so a rejected request changes nothing.
@@ -34,9 +38,7 @@ const getAllObjectives = async (req, res) => {
       });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.objectives))) return;
 
     const objectives = await getParentObjectives(courseId);
     
@@ -88,9 +90,7 @@ const getDetailedObjectivesHandler = async (req, res) => {
       });
     }
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.objectives))) return;
 
     const objectives = await getDetailedObjectives(courseId);
     res.json({ success: true, objectives });
@@ -108,9 +108,7 @@ const getGranularObjectivesHandler = async (req, res) => {
     const parentId = req.params.id;
     const { courseId } = req.query;
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.objectives))) return;
   
     // Convert string ID to ObjectId if needed
     const { ObjectId } = require('mongodb');
@@ -197,9 +195,7 @@ const getObjectiveMaterials = async (req, res) => {
 
     const courseId = await getObjectiveCourseId(objectiveId);
 
-    if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.objectives))) return;
 
     res.json({
       success: true,
@@ -386,9 +382,7 @@ const getObjectiveDeletionImpactHandler = async (req, res) => {
     const objectiveId = req.params.id;
     const courseId = await getObjectiveCourseId(objectiveId);
 
-    if (courseId && !(await hasStaffAccessInCourse(req.user, courseId))) {
-      return res.status(403).json({ error: "User is not in course" });
-    }
+    if (courseId && !(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.objectives))) return;
 
     const impact = await getObjectiveDeletionImpact(objectiveId);
     res.json({ success: true, ...impact });

@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 // Canvas import provenance (`source`), conversion warnings
 // (`importWarnings`) and the Canvas items an import linked to a quiz
 // (`importLinkedItems`) are instructor-only (#140). Every payload a student
@@ -47,9 +50,6 @@ jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn().mockResolvedValue(false),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
 jest.mock('../../src/middleware/auth', () => ({
   requireRole: () => (_req, _res, next) => next(),
   requirePageRole: () => (_req, _res, next) => next(),
@@ -60,7 +60,6 @@ const quizScheduleService = require('../../src/services/quiz-schedule');
 const quizSessionService = require('../../src/services/quiz-session');
 const { getCourseById } = require('../../src/services/course');
 const databaseService = require('../../src/services/database');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const studentRouter = require('../../src/routes/student');
 const quizRouter = require('../../src/routes/quiz');
 
@@ -191,7 +190,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  hasStaffAccessInCourse.mockResolvedValue(false);
+  coursePermissions.setRole(null);
   getCourseById.mockResolvedValue({ _id: COURSE_ID, courseName: 'CHEM 100', archived: false });
   quizService.getQuizById.mockResolvedValue({
     _id: new ObjectId(QUIZ_ID),
@@ -247,7 +246,7 @@ describe('quiz question list (GET /api/quiz/:quizId/questions)', () => {
   });
 
   it('drops them from the approved-only student selection even for staff (retake path)', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp()).get(`/api/quiz/${QUIZ_ID}/questions?approvedOnly=true`);
 
@@ -258,7 +257,7 @@ describe('quiz question list (GET /api/quiz/:quizId/questions)', () => {
   });
 
   it('keeps them in the instructor view, which the edit modal reads', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
 
     const res = await request(buildApp()).get(`/api/quiz/${QUIZ_ID}/questions`);
 
@@ -310,7 +309,7 @@ describe('quiz documents a student can fetch', () => {
     expect(quizImportFieldsOf(studentRes.body.quizzes)).toEqual([['Thermochemistry quiz', false, false]]);
     expectNoQuizImportData(studentRes.body);
 
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     const staffRes = await request(buildApp()).get(`/api/quiz/course/${COURSE_ID}`);
     expect(staffRes.status).toBe(200);
     expect(staffRes.body.quizzes[0].source).toEqual({ kind: SOURCE.kind, quizIdent: SOURCE.quizIdent });
@@ -331,7 +330,7 @@ describe('quiz documents a student can fetch', () => {
   });
 
   it('the student overview leaves them out of a staff preview too', async () => {
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     quizService.getApprovedQuestionCountsForQuizzes.mockResolvedValue(new Map([[QUIZ_ID, 5]]));
 
     const res = await request(buildApp()).get(`/api/quiz/course/${COURSE_ID}/student-overview`);

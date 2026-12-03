@@ -1,6 +1,5 @@
 const { saveMaterial, getCourseMaterials, getMaterialCourseId, deleteMaterial, replaceMaterial, getMaterialBySourceId, clearMaterialOutline } = require('../services/material');
 const { removeAllRelationsForMaterial } = require('../services/objective-material');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { getCourseById } = require('../services/course');
 const ragService = require('../services/rag');
 const databaseService = require('../services/database');
@@ -8,7 +7,11 @@ const outlineService = require('../services/material-outline');
 const { ingestMaterialFile } = require('../services/material-ingest');
 const { MaterialIngestError } = require('../utils/material-file-types');
 const { fetchReadableText, BlockedUrlError } = require('../utils/safe-fetch-url');
-const { assertCoursePermission } = require('../utils/course-permissions');
+const {
+  READ_ACCESS,
+  assertAnyCoursePermission,
+  assertCoursePermission,
+} = require('../utils/course-permissions');
 
 const TITLE_ONLY_UPDATE_TYPES = new Set(['pdf', 'file']);
 
@@ -175,9 +178,7 @@ const getCourseMaterialsHandler = async (req, res) => {
         const { courseId } = req.params;
         const userId = req.user.id;
 
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ error: "User is not in course" });
-        }
+        if (!(await assertAnyCoursePermission(req, res, courseId, READ_ACCESS.materials))) return;
 
         const materials = await getCourseMaterials(courseId);
         // The outline itself is never listed — it is fetched per material when

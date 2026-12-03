@@ -1,3 +1,6 @@
+jest.mock('../../src/utils/course-permissions', () =>
+  require('../fixtures/course-permissions-mock').create());
+const coursePermissions = require('../fixtures/course-permissions-mock');
 const express = require('express');
 const request = require('supertest');
 
@@ -35,16 +38,11 @@ jest.mock('../../src/utils/auth', () => ({
   isAppAdministrator: jest.fn().mockResolvedValue(false),
 }));
 
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn(),
-}));
-
 const quizService = require('../../src/services/quiz');
 const scheduleService = require('../../src/services/quiz-schedule');
 const sectionService = require('../../src/services/course-section');
 const { isUserInCourse } = require('../../src/services/user-course');
 const { isFaculty } = require('../../src/utils/auth');
-const { hasStaffAccessInCourse } = require('../../src/utils/course-access');
 const quizRouter = require('../../src/routes/quiz');
 
 const FROM = '2026-07-01T00:00:00.000Z';
@@ -65,7 +63,7 @@ describe('GET /api/quiz/course/:courseId/calendar', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     isFaculty.mockResolvedValue(false);
-    hasStaffAccessInCourse.mockResolvedValue(false);
+    coursePermissions.setRole(null);
     isUserInCourse.mockResolvedValue(true);
     quizService.getUserScoresForCourse.mockResolvedValue([]);
   });
@@ -105,7 +103,7 @@ describe('GET /api/quiz/course/:courseId/calendar', () => {
 
   it('returns owned-section events and published unscheduled quizzes to an instructor', async () => {
     isFaculty.mockResolvedValue(true);
-    hasStaffAccessInCourse.mockResolvedValue(true);
+    coursePermissions.setRole('instructor');
     quizService.getQuizzesByCourse.mockResolvedValue([
       { _id: 'scheduled', name: 'Scheduled Quiz', published: true },
       { _id: 'unscheduled', name: 'Needs Schedule', published: true },

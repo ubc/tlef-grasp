@@ -7,10 +7,6 @@ jest.mock('../../src/utils/course-permissions', () =>
 // under one objective, with nothing said.
 
 jest.mock('../../src/services/database', () => ({ connect: jest.fn() }));
-jest.mock('../../src/utils/course-access', () => ({
-  ...jest.requireActual('../../src/utils/course-access'),
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/utils/auth', () => ({
   ...jest.requireActual('../../src/utils/auth'),
   isFaculty: jest.fn().mockResolvedValue(true),

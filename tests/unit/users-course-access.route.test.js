@@ -70,7 +70,7 @@ describe('GET /api/users/course/:courseId/access', () => {
 
   it('applies the owner co-instructor map to another instructor', async () => {
     settingsService.getSettings.mockResolvedValue({
-      coInstructorPermissions: { questionBank: false, approveQuestions: false },
+      permissionDefaults: { instructor: { questionBank: false, approveQuestions: false }, staff: { questionBank: false, approveQuestions: false } },
     });
 
     const res = await access(CO_INSTRUCTOR).expect(200);

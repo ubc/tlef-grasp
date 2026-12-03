@@ -20,9 +20,6 @@ jest.mock('../../src/services/material', () => ({
   setMaterialOutline: jest.fn(),
   clearMaterialOutline: jest.fn(),
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/services/course', () => ({
   getCourseById: jest.fn().mockResolvedValue({ courseName: 'Biology' }),
 }));

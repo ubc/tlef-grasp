@@ -50,9 +50,6 @@ jest.mock('../../src/middleware/auth', () => ({
 
 // The grade/override and attempt-detail handlers are course-scoped: staff access,
 // the quizScores TA capability, and the section scoping the scores table uses.
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
 jest.mock('../../src/services/course-section', () => ({
   getSectionsForViewer: jest.fn().mockResolvedValue({ seeAll: true, sections: [] }),
   getUserCourseSections: jest.fn().mockResolvedValue([]),
@@ -66,7 +63,6 @@ const answerGrading = require('../../src/services/answer-grading');
 const quizSessionService = require('../../src/services/quiz-session');
 const { resolveStudentQuizAccess } = require('../../src/services/student-quiz-access');
 const { canAnswerQuestion } = require('../../src/services/student-quiz-delivery');
-const courseAccess = require('../../src/utils/course-access');
 const sectionService = require('../../src/services/course-section');
 const CalculationQuestion = require('../../src/models/questions/CalculationQuestion');
 const quizRouter = require('../../src/routes/quiz');
@@ -982,7 +978,6 @@ describe('PUT /api/quiz/:quizId/student/:userId/grade', () => {
   // course-scoping happy path for each test.
   beforeEach(() => {
     quizService.getQuizById.mockResolvedValue({ _id: 'quiz-1', courseId: 'course-1' });
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(true);
     sectionService.getSectionsForViewer.mockResolvedValue({ seeAll: true, sections: [] });
     sectionService.getUserCourseSections.mockResolvedValue([]);
   });
@@ -1040,7 +1035,6 @@ describe('PUT /api/quiz/:quizId/student/:userId/grade', () => {
   // student in a colleague's section. The two read endpoints for the same
   // resource already checked all three of these.
   it('403s when the caller has no staff access in the quiz\u2019s course', async () => {
-    courseAccess.hasStaffAccessInCourse.mockResolvedValue(false);
     coursePermissions.setRole(null);
 
     const res = await request(buildApp())

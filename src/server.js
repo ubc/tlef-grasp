@@ -183,7 +183,15 @@ app.use('/auth', express.json(), samlFormParser, authRoutes);
 // Role-based access is enforced on the API routes and mirrored by client guards.
 
 // API endpoints
-// Question generation, materials - require at least staff role
+//
+// What anyone may do in a course is decided per route, by the course
+// permission keys (utils/course-permissions.js). The requireRole gates on the
+// mounts below are only a coarse first fence: a staff-tier gate turns away
+// students before any handler runs, but never decides anything a course key
+// does. tests/unit/route-course-checks.test.js fails if a route under a
+// staff-tier gate has no check of its own.
+//
+// Question generation, materials - course staff
 app.use("/api/question", ensureAuthenticatedAPI, requireRole(ROLES.STAFF), questionRoutes);
 // Canvas quiz export upload (multipart, so the 1mb JSON cap does not apply).
 app.use("/api/question-import/canvas", ensureAuthenticatedAPI, requireRole(ROLES.STAFF), canvasQuizImportRoutes);
@@ -211,8 +219,9 @@ app.use("/api/achievement", ensureAuthenticatedAPI, requireRole(ROLES.STUDENT), 
 // faculty-only access themselves. Promoted TA access is checked per course.
 app.use("/api/users", ensureAuthenticatedAPI, requireRole(ROLES.STAFF), userRoutes);
 
-// Course analytics - class-level aggregates, faculty only (no staff or TAs).
-app.use("/api/analytics", ensureAuthenticatedAPI, requireRole(ROLES.FACULTY), analyticsRoutes);
+// Course analytics - class-level aggregates. Who may see them is the
+// `analytics` key (instructors by default), checked by every route.
+app.use("/api/analytics", ensureAuthenticatedAPI, analyticsRoutes);
 // App-wide administration - APP_ADMINISTRATOR only (acts on every course)
 app.use("/api/admin", ensureAuthenticatedAPI, requireAppAdministrator, express.json(), adminRoutes);
 

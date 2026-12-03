@@ -14,10 +14,6 @@ jest.mock('../../src/services/objective-material', () => ({
   assertWithinMaterialCap: jest.requireActual('../../src/services/objective-material')
     .assertWithinMaterialCap,
 }));
-jest.mock('../../src/utils/course-access', () => ({
-  hasStaffAccessInCourse: jest.fn().mockResolvedValue(true),
-}));
-
 const { ObjectId } = require('mongodb');
 const databaseService = require('../../src/services/database');
 const { createObjective } = require('../../src/services/objective');

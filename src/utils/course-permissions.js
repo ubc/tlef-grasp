@@ -23,9 +23,8 @@
  *
  * Where the stored maps live:
  *   - Course defaults per role: course setting `permissionDefaults`
- *     ({ instructor, staff, ta }), edited by the owner in Settings. Courses
- *     that never saved it fall back to the older `coInstructorPermissions`
- *     for instructors and staff.
+ *     ({ instructor, staff, ta }), edited by the owner in Settings. The older
+ *     single co-instructor map is turned into these at startup.
  *   - A person's own settings: their membership's `permissions`. TA
  *     memberships written before it existed hold `taPermissions`, which is
  *     read the same way (and moved across at startup).
@@ -33,8 +32,9 @@
  *
  * Handlers call assertCoursePermission (or canInCourse, or the
  * requireCoursePermission middleware), which cache the lookup on the request.
- * hasStaffAccessInCourse (utils/course-access.js) is "holds any staff role
- * here" and is built on getCourseStaffRole.
+ * Reads that several pages share use assertAnyCoursePermission with one of
+ * READ_ACCESS. Whether someone sees a course as staff or as a student is
+ * courseRoleFor (or getCourseStaffRole) being non-null.
  */
 
 const catalog = require('../../shared/permission-catalog.json');
@@ -83,8 +83,7 @@ function catalogDefault(role, key) {
 }
 
 /**
- * Work out a user's staff role in a course. Mirrors, step for step, the rules
- * hasStaffAccessInCourse has always applied:
+ * Work out a user's staff role in a course:
  *   - app administrators reach every course without a membership;
  *   - nobody else gets a staff role without being a member;
  *   - faculty members are instructors;
@@ -161,14 +160,7 @@ function personalLayer(role, membership) {
  * @returns {Object}
  */
 function roleDefaultLayer(role, settings) {
-  const saved = settings?.permissionDefaults?.[role];
-  if (saved) return saved;
-  // Courses whose owner has not saved per-role defaults yet keep the single
-  // map that applied to instructors and staff before.
-  if (role === COURSE_ROLES.INSTRUCTOR || role === COURSE_ROLES.STAFF) {
-    return settings?.coInstructorPermissions || {};
-  }
-  return {};
+  return settings?.permissionDefaults?.[role] || {};
 }
 
 /**
@@ -336,10 +328,49 @@ const REFUSED = "You don't have permission to do this in this course.";
  * false so the caller can bail out:
  *   if (!(await assertCoursePermission(req, res, courseId, 'questionBank'))) return;
  * Covers course membership too: someone with no staff role in the course
- * holds no key, so no separate hasStaffAccessInCourse check is needed.
+ * holds no key, so no separate membership check is needed.
  */
 async function assertCoursePermission(req, res, courseId, key, message) {
   if (!(await canInCourse(req, courseId, key))) {
+    res.status(403).json({ success: false, error: message || REFUSED });
+    return false;
+  }
+  return true;
+}
+
+// Data several pages show. Reading it needs any one of the keys for those
+// pages, so a restricted member keeps the reads behind the pages they can
+// still open (the dashboard's progress panel reads most of them).
+const READ_ACCESS = Object.freeze({
+  objectives: Object.freeze(['questionGeneration', 'questionBank', 'quizzes', 'dashboard']),
+  questions: Object.freeze(['questionBank', 'questionGeneration', 'quizzes', 'questionFlags', 'dashboard']),
+  materials: Object.freeze(['courseMaterials', 'questionGeneration', 'questionBank', 'quizzes', 'dashboard']),
+  // Every quiz, unpublished ones and answers included, rather than what a
+  // student sees.
+  quizzesAsStaff: Object.freeze(['quizzes', 'quizScores']),
+  questionExport: Object.freeze(['questionBank', 'quizzes']),
+});
+
+/**
+ * Whether the request user holds at least one of the keys in a course.
+ * @param {Object} req
+ * @param {string|ObjectId} courseId
+ * @param {string[]} keys
+ * @returns {Promise<boolean>}
+ */
+async function canAnyInCourse(req, courseId, keys) {
+  for (const key of keys) {
+    if (await canInCourse(req, courseId, key)) return true;
+  }
+  return false;
+}
+
+/**
+ * assertCoursePermission for a read that any of several keys allows, such as
+ * one of READ_ACCESS.
+ */
+async function assertAnyCoursePermission(req, res, courseId, keys, message) {
+  if (!(await canAnyInCourse(req, courseId, keys))) {
     res.status(403).json({ success: false, error: message || REFUSED });
     return false;
   }
@@ -390,6 +421,9 @@ module.exports = {
   canInCourse,
   courseRoleFor,
   coursePermissionsFor,
+  READ_ACCESS,
+  canAnyInCourse,
   assertCoursePermission,
+  assertAnyCoursePermission,
   requireCoursePermission,
 };

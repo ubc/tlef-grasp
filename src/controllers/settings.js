@@ -1,5 +1,4 @@
 const settingsService = require('../services/settings');
-const { hasStaffAccessInCourse } = require('../utils/course-access');
 const { assertCoursePermission, canInCourse, sanitizePermissionDefaults } = require('../utils/course-permissions');
 
 /**
@@ -11,9 +10,7 @@ const getSettingsHandler = async (req, res) => {
         if (!courseId) {
             return res.status(400).json({ success: false, error: 'Course ID is required' });
         }
-        if (!(await hasStaffAccessInCourse(req.user, courseId))) {
-            return res.status(403).json({ success: false, error: 'Staff access is not granted in this course' });
-        }
+        if (!(await assertCoursePermission(req, res, courseId, 'settings'))) return;
         const settings = await settingsService.getSettings(courseId);
         res.json({
             success: true,
@@ -41,8 +38,6 @@ const updateSettingsHandler = async (req, res) => {
         // this is where their own permissions are managed.
         if (!(await assertCoursePermission(req, res, courseId, 'settings'))) return;
         const updateData = { ...req.body };
-        // Replaced by permissionDefaults; nobody writes the old map any more.
-        delete updateData.coInstructorPermissions;
         // Some fields need a permission of their own, held only by the owner
         // and app administrators: the permission defaults (so someone with
         // Settings access cannot widen their own role) and the generation
